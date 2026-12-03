@@ -962,6 +962,30 @@ const drive = fusion(
         erreurs: [409],
       }),
     },
+    // Servi par le backend avant d'être décrit ici : sans cette entrée, la
+    // synchronisation du contrat l'effaçait côté serveur.
+    '/web/drive/{driveId}/identifiants-admin': {
+      get: op({
+        tag: T_DRIVE,
+        id: 'obtenirIdentifiantsAdminDrive',
+        resume: 'Identifiants administrateur Nextcloud',
+        detail:
+          "Compte admin posé à l'activation du drive (instance Nextcloud sur le VPS d'hébergement). " +
+          'Réservé aux administrateurs du service.',
+        params: [chemin('driveId', 'Identifiant du drive.', 'drive-dba-africa')],
+        ok: objet(
+          {
+            utilisateur: chaine(undefined, { example: 'admin' }),
+            motDePasse: chaine("Mot de passe initial généré à l'activation."),
+            url: chaine('URL de connexion Nextcloud (écran de login, pas de SSO portail).', { format: 'uri' }),
+          },
+          ['utilisateur', 'motDePasse', 'url'],
+          "Compte administrateur Nextcloud provisionné à l'activation du drive.",
+        ),
+        rbac: 'service.admin',
+        erreurs: [409],
+      }),
+    },
     '/web/drive/{driveId}/sieges': {
       get: op({
         tag: T_DRIVE,

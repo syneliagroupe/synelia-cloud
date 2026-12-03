@@ -101,6 +101,26 @@ export const ROLES = [
 
 export const BACKENDS = ['openstack', 'proxmox', 'cloudstack', 'vsphere', 'hyperv']
 
+// Ce qu'un socle sait faire, vu d'un Espace. Liste fermée, partagée avec le
+// backend par `contrat_sync` : l'interface interroge une fonction, jamais un
+// type de socle. Sans rapport avec `x-capacite` (registre des connecteurs amont).
+export const CAPACITES_SOCLE = [
+  'k8s',
+  'lb',
+  'ip_dediee',
+  'publication_ports',
+  'volume_detache',
+  'taille_libre',
+  'vpn',
+  'vm.instantane',
+  'vm.redimensionner',
+  'vm.migrer',
+  'vm.console',
+  'vm.journaux',
+]
+
+export const ISOLATIONS = ['dure', 'applicative']
+
 export const DEVISES = ['XOF', 'EUR', 'USD']
 
 export const MOYENS_PAIEMENT = ['carte', 'virement', 'orange_money', 'mtn_momo', 'wave', 'prepaye']

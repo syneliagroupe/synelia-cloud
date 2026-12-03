@@ -10,6 +10,7 @@
  * confirmé comme objectif produit — le `PlacementSlider` reste.
  */
 
+import { CAPACITES_SOCLE } from '../types'
 import type {
   Backend,
   Bucket,
@@ -26,9 +27,16 @@ import type {
   VpnTunnel,
 } from '../types'
 
+// Tout sauf le dimensionnement libre et la publication de ports : OpenStack vend des gabarits.
+const CAPACITES_OPENSTACK = CAPACITES_SOCLE.filter((c) => c !== 'taille_libre' && c !== 'publication_ports')
+
 export const ESPACES: EspaceCloud[] = [
   {
     id: 'ec-dba-01',
+    backendId: 'bk-os-gra-02',
+    backendType: 'openstack',
+    isolation: 'dure',
+    capacites: CAPACITES_OPENSTACK,
     orgId: 'org-dba',
     code: 'EC-DBA-01',
     offerId: 'off-pro',
@@ -44,6 +52,10 @@ export const ESPACES: EspaceCloud[] = [
   },
   {
     id: 'ec-dba-02',
+    backendId: 'bk-pve-par-01',
+    backendType: 'proxmox',
+    isolation: 'applicative',
+    capacites: ['taille_libre', 'vm.instantane', 'vm.redimensionner'],
     orgId: 'org-dba',
     code: 'EC-DBA-02',
     offerId: 'off-flex',
@@ -59,6 +71,10 @@ export const ESPACES: EspaceCloud[] = [
   },
   {
     id: 'ec-dba-03',
+    backendId: 'bk-hv-rbx-01',
+    backendType: 'hyperv',
+    isolation: 'dure',
+    capacites: CAPACITES_OPENSTACK,
     orgId: 'org-dba',
     code: 'EC-DBA-03',
     offerId: 'off-flex',

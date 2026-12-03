@@ -7,6 +7,8 @@
 
 import {
   BACKENDS,
+  CAPACITES_SOCLE,
+  ISOLATIONS,
   MOTEURS_MANAGES,
   ROLES,
   SITES,
@@ -48,6 +50,11 @@ const communs = {
           "c'est ce que le client colle dans un ticket.",
       ),
       documentationUrl: chaine(),
+      details: objet(
+        { capacite: liste(CAPACITES_SOCLE, 'Fonction absente du socle, sur un `422 non_porte`.') },
+        [],
+        'Précisions exploitables par l’interface, selon le code.',
+      ),
     },
     ['code', 'message', 'correlationId'],
     'Forme unique de toutes les erreurs de l’API.',
@@ -603,6 +610,16 @@ const iaas = {
       statut: liste(['active', 'suspendue', 'provisioning']),
       createdAt: horodatage(),
       dnsInterne: chaine(),
+      backendId: chaine('Socle unique sur lequel vit l’espace.'),
+      backendType: liste(BACKENDS),
+      isolation: liste(
+        ISOLATIONS,
+        '`dure` : frontière du socle lui-même. `applicative` : cloisonnement par droits et réseau sur un socle partagé.',
+      ),
+      capacites: tableau(
+        liste(CAPACITES_SOCLE),
+        'Fonctions offertes à cet espace : celles du pilote, moins celles que le super admin a coupées sur le socle.',
+      ),
     },
     ['id', 'orgId', 'code', 'offerId', 'site', 'cidr', 'quota', 'usage', 'statut', 'createdAt'],
   ),
@@ -615,7 +632,7 @@ const iaas = {
       cidr: chaine('Plage privée de l’espace, en notation CIDR.'),
       quota: ref('Quota'),
       dnsInterne: chaine(),
-      backendPrefere: chaine('Laisser vide pour laisser le placement décider.'),
+      backendId: chaine('Un des socles de `GET /catalogue/socles`. Absent : le socle par défaut de l’organisation.'),
     },
     ['code', 'offerId', 'site', 'cidr', 'quota'],
   ),
@@ -644,8 +661,83 @@ const iaas = {
       enSortie: objet({ actif: booleen(), cibleMigration: chaine() }, ['actif', 'cibleMigration']),
       souverain: booleen(),
       saturation: objet({ j30: pourcentage(), j60: pourcentage(), j90: pourcentage() }),
+      isolation: liste(ISOLATIONS),
+      capacites: tableau(liste(CAPACITES_SOCLE), 'Ce que le pilote sait faire. Lecture seule.'),
+      capacitesDesactivees: tableau(
+        liste(CAPACITES_SOCLE),
+        'Coupées par le super admin sur ce socle (un OpenStack sans Octavia).',
+      ),
+      connexion: ref('ConnexionBackend'),
+      affectation: ref('AffectationBackend'),
     },
     ['id', 'code', 'type', 'site', 'hosts', 'statut', 'usage', 'capacite', 'souverain'],
+  ),
+
+  // Le secret ne revient jamais : `definiLe` dit seulement qu'il est posé.
+  ConnexionBackend: objet(
+    {
+      url: chaine(),
+      jetonId: chaine('Identifiant du jeton d’API (Proxmox) ou de l’application credential (OpenStack).'),
+      definiLe: horodatage('Date de dépôt du secret.'),
+      noeud: chaine('Proxmox : nœud d’accueil.'),
+      stockage: chaine(),
+      pont: chaine(),
+      pool: chaine(),
+      verifierTls: booleen(),
+    },
+    ['url'],
+  ),
+
+  ConnexionBackendSaisie: objet(
+    {
+      url: chaine(),
+      jetonId: chaine(),
+      jetonSecret: chaine('Accepté en écriture, chiffré, jamais renvoyé.', { writeOnly: true }),
+      noeud: chaine(),
+      stockage: chaine(),
+      pont: chaine(),
+      pool: chaine(),
+      verifierTls: booleen(),
+    },
+    ['url', 'jetonId', 'jetonSecret'],
+  ),
+
+  AffectationBackend: objet(
+    {
+      mode: liste(['toutes', 'choisies'], '`toutes` : ouvert par défaut à chaque organisation.'),
+      orgIds: tableau(chaine(), 'Organisations autorisées quand `mode` vaut `choisies`.'),
+    },
+    ['mode'],
+  ),
+
+  BackendCreation: objet(
+    {
+      code: chaine(),
+      type: liste(['openstack', 'proxmox'], 'Seuls socles qu’un pilote sait conduire.'),
+      site: liste(SITES),
+      connexion: ref('ConnexionBackendSaisie'),
+      affectation: ref('AffectationBackend'),
+    },
+    ['code', 'type', 'site', 'connexion'],
+  ),
+
+  SocleDisponible: objet(
+    {
+      id: chaine(),
+      code: chaine(),
+      type: liste(BACKENDS),
+      site: liste(SITES),
+      isolation: liste(ISOLATIONS),
+      capacites: tableau(liste(CAPACITES_SOCLE)),
+      ipPubliquesLibres: entier('Adresses encore libres dans le pool du socle ; 0 s’il n’en a pas.'),
+      parDefaut: booleen(),
+    },
+    ['id', 'code', 'type', 'site', 'isolation', 'capacites', 'ipPubliquesLibres'],
+  ),
+
+  PlageIp: objet(
+    { id: chaine(), backendId: chaine(), cidr: chaine(), total: entier(), attribuees: entier() },
+    ['id', 'backendId', 'cidr', 'total', 'attribuees'],
   ),
 
   Placement: objet({ id: chaine(), espaceId: chaine(), backendId: chaine(), percent: pourcentage() }, [

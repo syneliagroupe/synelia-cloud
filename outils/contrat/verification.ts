@@ -318,3 +318,12 @@ type CatalogService_1 = Aucune<EnTropDansTypes<T.CatalogService, Schemas["FicheC
 type CatalogService_2 = Aucune<ManqueDansTypes<T.CatalogService, Schemas["FicheCatalogue"]>>
 type CatalogService_3 = Aucune<Compatible<T.CatalogService, Schemas["FicheCatalogue"]> extends true ? never : "incompatible">
 
+// ─── PlageIp ↔ Schemas['PlageIp'] ──────────────────────
+type PlageIp_1 = Aucune<EnTropDansTypes<T.PlageIp, Schemas["PlageIp"]>>
+type PlageIp_2 = Aucune<ManqueDansTypes<T.PlageIp, Schemas["PlageIp"]>>
+type PlageIp_3 = Aucune<Compatible<T.PlageIp, Schemas["PlageIp"]> extends true ? never : "incompatible">
+
+// ─── SocleDisponible ↔ Schemas['SocleDisponible'] ──────────────────────
+type SocleDisponible_1 = Aucune<EnTropDansTypes<T.SocleDisponible, Schemas["SocleDisponible"]>>
+type SocleDisponible_2 = Aucune<ManqueDansTypes<T.SocleDisponible, Schemas["SocleDisponible"]>>
+type SocleDisponible_3 = Aucune<Compatible<T.SocleDisponible, Schemas["SocleDisponible"]> extends true ? never : "incompatible">

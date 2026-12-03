@@ -139,7 +139,35 @@ export interface EspaceCloud {
   statut: 'active' | 'suspendue' | 'provisioning'
   createdAt: string
   dnsInterne?: string
+  /** Socle unique de l'espace. Absent tant que le backend ne le sert pas. */
+  backendId?: string
+  backendType?: BackendType
+  isolation?: Isolation
+  /** Fonctions offertes à cet espace ; absent = inconnu, pas « aucune ». */
+  capacites?: CapaciteSocle[]
 }
+
+/**
+ * Ce qu'un socle sait faire, vu d'un Espace — même liste que `CAPACITES_SOCLE`
+ * du générateur de contrat. Un écran interroge une fonction, jamais un type de socle.
+ */
+export const CAPACITES_SOCLE = [
+  'k8s',
+  'lb',
+  'ip_dediee',
+  'publication_ports',
+  'volume_detache',
+  'taille_libre',
+  'vpn',
+  'vm.instantane',
+  'vm.redimensionner',
+  'vm.migrer',
+  'vm.console',
+  'vm.journaux',
+] as const
+export type CapaciteSocle = (typeof CAPACITES_SOCLE)[number]
+
+export type Isolation = 'dure' | 'applicative'
 
 export type BackendType = 'openstack' | 'proxmox' | 'cloudstack' | 'vsphere' | 'hyperv'
 
@@ -164,6 +192,41 @@ export interface Backend {
   enSortie?: { actif: boolean; cibleMigration: string }
   souverain: boolean
   saturation?: { j30: number; j60: number; j90: number }
+  isolation?: Isolation
+  capacites?: CapaciteSocle[]
+  capacitesDesactivees?: CapaciteSocle[]
+  /** Le secret n'est jamais renvoyé : `definiLe` dit seulement qu'il est posé. */
+  connexion?: {
+    url: string
+    jetonId?: string
+    definiLe?: string
+    noeud?: string
+    stockage?: string
+    pont?: string
+    pool?: string
+    verifierTls?: boolean
+  }
+  affectation?: { mode: 'toutes' | 'choisies'; orgIds?: string[] }
+}
+
+/** Socle qu'une organisation peut choisir à la création d'un espace (`GET /catalogue/socles`). */
+export interface SocleDisponible {
+  id: string
+  code: string
+  type: BackendType
+  site: Site
+  isolation: Isolation
+  capacites: CapaciteSocle[]
+  ipPubliquesLibres: number
+  parDefaut?: boolean
+}
+
+export interface PlageIp {
+  id: string
+  backendId: string
+  cidr: string
+  total: number
+  attribuees: number
 }
 
 export interface Placement {

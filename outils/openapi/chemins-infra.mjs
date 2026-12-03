@@ -152,7 +152,7 @@ const espaces = fusion(
       get: op({
         tag: T_ESPACES,
         id: 'listerPlacementsEspace',
-        resume: 'Voir la répartition d’un espace sur les socles',
+        resume: 'Voir le socle d’un espace',
         detail:
           'Le client voit sur quels socles ses ressources tournent, y compris ceux en sortie : ' +
           'la transition est affichée, pas cachée.',
@@ -255,7 +255,7 @@ const vms = fusion(
         tag: T_VMS,
         id: 'listerImagesSysteme',
         resume: 'Lister les images système déployables',
-        params: [filtreSite, filtre('famille', liste(['linux', 'windows', 'bsd', 'appliance']))],
+        params: [filtreSite, filtreEspace, filtre('famille', liste(['linux', 'windows', 'bsd', 'appliance']))],
         ok: tableau(ref('ImageSysteme')),
       }),
     },
@@ -264,8 +264,21 @@ const vms = fusion(
         tag: T_VMS,
         id: 'listerGabarits',
         resume: 'Lister les gabarits de machines',
-        params: [filtreSite, filtre('famille', chaine())],
+        params: [filtreSite, filtreEspace, filtre('famille', chaine())],
         ok: tableau(ref('Gabarit')),
+      }),
+    },
+    '/catalogue/socles': {
+      get: op({
+        tag: T_ESPACES,
+        id: 'listerSoclesDisponibles',
+        resume: 'Lister les socles ouverts à l’organisation',
+        detail:
+          'Ce que le client peut choisir à la création d’un espace, avec ce que chaque socle sait faire ' +
+          'et ne sait pas faire. Ne montre ni la capacité ni la connexion du socle.',
+        params: [filtreSite],
+        ok: tableau(ref('SocleDisponible')),
+        rbac: 'org.dashboard.view',
       }),
     },
   },

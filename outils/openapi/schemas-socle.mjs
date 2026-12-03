@@ -681,6 +681,9 @@ const iaas = {
       definiLe: horodatage('Date de dépôt du secret.'),
       noeud: chaine('Proxmox : nœud d’accueil.'),
       stockage: chaine(),
+      stockageSauvegarde: chaine(
+        'Proxmox : stockage PBS ou de sauvegarde où écrit vzdump. Absent, une sauvegarde reste un instantané sur le même disque.',
+      ),
       pont: chaine(),
       pool: chaine(),
       verifierTls: booleen(),
@@ -695,6 +698,9 @@ const iaas = {
       jetonSecret: chaine('Accepté en écriture, chiffré, jamais renvoyé.', { writeOnly: true }),
       noeud: chaine(),
       stockage: chaine(),
+      stockageSauvegarde: chaine(
+        'Proxmox : stockage PBS ou de sauvegarde où écrit vzdump. Absent, une sauvegarde reste un instantané sur le même disque.',
+      ),
       pont: chaine(),
       pool: chaine(),
       verifierTls: booleen(),

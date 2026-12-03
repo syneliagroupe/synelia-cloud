@@ -43857,6 +43857,10 @@
           "stockage": {
             "type": "string"
           },
+          "stockageSauvegarde": {
+            "type": "string",
+            "description": "Proxmox : stockage PBS ou de sauvegarde où écrit vzdump. Absent, une sauvegarde reste un instantané sur le même disque."
+          },
           "pont": {
             "type": "string"
           },
@@ -43890,6 +43894,10 @@
           },
           "stockage": {
             "type": "string"
+          },
+          "stockageSauvegarde": {
+            "type": "string",
+            "description": "Proxmox : stockage PBS ou de sauvegarde où écrit vzdump. Absent, une sauvegarde reste un instantané sur le même disque."
           },
           "pont": {
             "type": "string"

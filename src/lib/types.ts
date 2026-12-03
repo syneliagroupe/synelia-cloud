@@ -202,6 +202,8 @@ export interface Backend {
     definiLe?: string
     noeud?: string
     stockage?: string
+    /** Proxmox : où vzdump écrit. Absent, la sauvegarde ne quitte pas l'hôte — la règle 3-2-1 n'est pas tenue. */
+    stockageSauvegarde?: string
     pont?: string
     pool?: string
     verifierTls?: boolean

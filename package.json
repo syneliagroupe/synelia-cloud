@@ -16,7 +16,8 @@
     "test:coverage": "bun test src --coverage",
     "test:integration": "playwright test -c tests/integration/playwright.config.ts",
     "demo": "outils/demo.sh",
-    "test:e2e": "playwright test -c tests/integration/playwright.simule.config.ts --trace off"
+    "test:e2e": "playwright test -c tests/integration/playwright.simule.config.ts --trace off",
+    "test:e2e:demo": "BASE_API=https://synelia-cloud-demo.vercel.app NEXT_PUBLIC_API_URL=https://synelia-cloud-demo-api.vercel.app/v1 SYNELIA_TEST_EMAIL=admin@synelia.cloud SYNELIA_TEST_MDP='Synelia!2026' playwright test -c tests/integration/playwright.config.ts --project api --trace off"
   },
   "dependencies": {
     "lucide-react": "0.469.0",

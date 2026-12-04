@@ -724,7 +724,7 @@ est créé côté Vercel et continue. Vérifiez avec
 `bunx vercel@latest inspect <url> --token "$VERCEL_TOKEN"` plutôt que de
 relancer, sinon vous empilez les déploiements.
 
-### Deux cibles
+### Trois cibles
 
 **Vercel** — ce qui précède reste vrai. Production Vercel : mode maquette au
 dernier relevé (2026-09-05), à confirmer (`bunx vercel@latest env ls --token
@@ -745,3 +745,16 @@ FRONT_PORT=3000 FRONT_BIND=0.0.0.0 docker compose --profile prod up -d --build f
 Le backend (source montée en volume) se relance avec
 `docker compose restart api worker`. L'ancien hôte `app.synelia.dev01.ovh.smile.ci`
 et `redeploy-front.sh` ne servent plus.
+
+**Démo publique sur Vercel** — console `https://synelia-cloud-demo.vercel.app`, API
+`https://synelia-cloud-demo-api.vercel.app/v1`, équipe Vercel « v0-7780's projects »
+(compte du connecteur Vercel, pas celui du projet de production). Deux projets
+distincts, sans lien Git : on déploie à la main (`create_deployment` du connecteur, ou
+`vercel deploy`) depuis une branche. L'API est le backend du dépôt frère en fonction
+Python (`vercel.json`, `api/index.py`) : amont simulé, socles OpenStack et Proxmox
+imités, base Postgres Neon (`synelia-cloud-demo`), graine posée au démarrage d'une
+base neuve et rejouée chaque nuit à 3 h UTC par la tâche planifiée. Aucune clé
+d'intégration n'y est posée : rien de réel ne peut être appelé, ni courriel, ni
+paiement, ni LLM. La console est construite avec `NEXT_PUBLIC_DEMO_PUBLIQUE=1`, qui
+affiche les comptes de démonstration sur `/login`. `bun run test:e2e:demo` joue les
+specs d'intégration contre elle (l'hôte `*.vercel.app` doit être joignable).

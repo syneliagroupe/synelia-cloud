@@ -1475,6 +1475,21 @@ const commerce = {
     ['id', 'orgId', 'numero', 'objet', 'montant', 'validite', 'statut', 'createdAt'],
   ),
 
+  InitiationPaystack: objet(
+    {
+      reference: chaine('Référence propre à Synelia, à repasser à la vérification.'),
+      clePublique: chaine('Clé publique Paystack ; vide quand Paystack n’est pas configuré.'),
+      montant: entier(),
+      montantMineur: entier('Montant × 100 : ce que l’API Paystack attend, même en XOF.'),
+      devise: liste(DEVISES),
+      email: chaine(),
+      canaux: tableau(chaine(), '`card`, `mobile_money`.'),
+      simule: booleen('Amont simulé, sans clé : pas de fenêtre de paiement, la vérification suffit.'),
+    },
+    ['reference', 'clePublique', 'montant', 'montantMineur', 'devise', 'email', 'canaux'],
+    'De quoi ouvrir la fenêtre de paiement Paystack côté client.',
+  ),
+
   MoyenPaiement: objet(
     {
       id: chaine(),

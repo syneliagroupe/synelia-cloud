@@ -330,6 +330,32 @@ const moi = {
       erreurs: [404],
     }),
   },
+  '/moi/appareils': {
+    post: op({
+      tag: T_MOI,
+      id: 'enregistrerUnAppareil',
+      resume: 'Enregistrer un appareil pour les notifications push',
+      detail:
+        'Le jeton est celui d’Expo (`ExponentPushToken[…]`). Idempotent : réenregistrer le même jeton rend le même appareil, rattaché à l’utilisateur courant. Le jeton n’est jamais renvoyé.',
+      corps: objet(
+        { jeton: chaine('Jeton push Expo.'), plateforme: liste(['ios', 'android']), nom: chaine('Nom lisible, « Pixel 9 de Awa ».') },
+        ['jeton', 'plateforme'],
+      ),
+      ok: objet({ id: chaine(), plateforme: liste(['ios', 'android']), nom: chaine(), enregistreLe: horodatage() }, ['id', 'plateforme', 'enregistreLe']),
+      code: 201,
+    }),
+  },
+  '/moi/appareils/{appareilId}': {
+    delete: op({
+      tag: T_MOI,
+      id: 'retirerUnAppareil',
+      resume: 'Ne plus notifier un appareil',
+      detail: 'À appeler à la déconnexion de l’application mobile.',
+      params: [chemin('appareilId', 'Identifiant rendu à l’enregistrement.')],
+      code: 204,
+      erreurs: [404],
+    }),
+  },
   '/moi/sessions': {
     get: op({
       tag: T_MOI,

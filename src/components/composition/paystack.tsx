@@ -36,6 +36,8 @@ interface InitiationPaystack {
   devise: string
   email: string
   canaux: string[]
+  /** Backend en amont simulé, sans clé : pas de popup, la vérification suffit. */
+  simule?: boolean
 }
 
 /**
@@ -121,6 +123,12 @@ export function payerAvantDeCreer(montant: number): Promise<void> {
       corps: { montant },
     })
       .then(async (init) => {
+        if (init.simule) {
+          requete(`/facturation/paystack/verifier/${encodeURIComponent(init.reference)}`)
+            .then(() => resolve())
+            .catch(() => reject(new Error('Paiement simulé non confirmé.')))
+          return
+        }
         if (!init.clePublique) {
           reject(new Error('Paystack non configuré (PAYSTACK_PUBLIC_KEY absente côté serveur).'))
           return
@@ -176,6 +184,28 @@ export function BoutonPrepaiementPaystack({
         methode: 'POST',
         corps: { montant },
       })
+      const confirmer = (reference: string) =>
+        requete(`/facturation/paystack/verifier/${encodeURIComponent(reference)}`)
+          .then(() => {
+            setPaye(true)
+            pousser({
+              ton: 'ok',
+              titre: init.simule ? 'Paiement simulé confirmé' : 'Paiement confirmé',
+              detail: init.simule ? `${libelle} — démonstration, aucun débit` : libelle,
+            })
+            onSuccess()
+          })
+          .catch(() =>
+            pousser({
+              ton: 'err',
+              titre: 'Paiement reçu, vérification en cours',
+              detail: 'Réessayez dans quelques secondes si rien ne se passe.',
+            }),
+          )
+      if (init.simule) {
+        await confirmer(init.reference)
+        return
+      }
       if (!init.clePublique) {
         pousser({
           ton: 'err',
@@ -192,21 +222,7 @@ export function BoutonPrepaiementPaystack({
         currency: init.devise,
         ref: init.reference,
         channels: init.canaux,
-        callback: (resp: { reference: string }) => {
-          requete(`/facturation/paystack/verifier/${encodeURIComponent(resp.reference)}`)
-            .then(() => {
-              setPaye(true)
-              pousser({ ton: 'ok', titre: 'Paiement confirmé', detail: libelle })
-              onSuccess()
-            })
-            .catch(() =>
-              pousser({
-                ton: 'err',
-                titre: 'Paiement reçu, vérification en cours',
-                detail: 'Réessayez dans quelques secondes si rien ne se passe.',
-              }),
-            )
-        },
+        callback: (resp: { reference: string }) => void confirmer(resp.reference),
         onClose: () => setEnCours(false),
       }).openIframe()
     } catch {

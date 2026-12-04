@@ -14,9 +14,7 @@ test('création, secret affiché une fois, révocation confirmée par le nom', a
   const nom = `${prefixe}cle-api`
 
   await page.goto('/app/parametres')
-  // `Tabs` (src/components/ui/display.tsx) rend de simples `<button>`, pas
-  // de `role="tab"`.
-  await page.getByRole('button', { name: 'Accès programmatique' }).click()
+  await page.getByRole('tab', { name: 'Accès programmatique' }).click()
 
   await page.getByRole('button', { name: 'Créer un jeton' }).click()
   const modaleCreation = page.getByRole('dialog')

@@ -526,9 +526,12 @@ export default function Parametres() {
                             titre: `Jeton ${j.nom} révoqué`,
                             detail: 'Toute automatisation qui l’utilise cessera de fonctionner immédiatement.',
                             appel: () =>
-                              requete(`/securite/cles-api/${encodeURIComponent(j.id)}`, {
-                                methode: 'DELETE',
-                              }),
+                              // Le backend exige le nom exact (`exiger_confirmation`) : sans lui,
+                              // `422` et le jeton restait actif — relevé par `bun run test:e2e`.
+                              requete(
+                                `/securite/cles-api/${encodeURIComponent(j.id)}?confirmation=${encodeURIComponent(j.nom)}`,
+                                { methode: 'DELETE' },
+                              ),
                             effet: () => jetons.supprimer(j.id),
                             effetFinal: () => jetons.recharger(),
                           }}

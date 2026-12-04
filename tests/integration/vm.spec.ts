@@ -53,7 +53,7 @@ test('création réelle par l’assistant, arrêt, suppression', async ({ pageCo
   // Étape 3 (Gabarit) : préfixe de nommage + le plus petit gabarit affiché.
   await champParLabel(page, 'Préfixe de nommage').fill(nomPrefixe)
   await page.getByLabel('Nombre de machines').fill('1')
-  await page.getByRole('button', { name: 'c1.small', exact: false }).click()
+  await page.getByRole('button', { name: /^S1 Small/ }).click()
   await page.getByRole('button', { name: 'Continuer' }).click()
 
   // Étape 4 (Réseau) et 5 (Options) : défauts.

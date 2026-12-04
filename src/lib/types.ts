@@ -644,7 +644,7 @@ export interface Projet {
    * Cible de calcul, fixée à la création (`k8s` par défaut) : servie par le
    * backend, pas encore affichée côté maquette.
    */
-  cible?: 'vm' | 'k8s' | 'vm_partagee'
+  cible?: CibleProjet
   /** Variables partagées par tous les services du projet, par environnement. */
   variables: Array<{
     cle: string
@@ -744,7 +744,11 @@ export interface ZoneApplicative {
   ingress: Array<{ site: Site; ip: string; ipv6: string }>
   certificat: { emetteur: string; renouvellementAuto: boolean; expire: string }
   quotaDomaines: { utilises: number; total: number }
+  /** Cibles qu'un nouveau projet peut choisir ; absent veut dire « inconnu », pas « aucune ». */
+  ciblesDisponibles?: CibleProjet[]
 }
+
+export type CibleProjet = 'vm' | 'k8s' | 'vm_partagee'
 
 export interface DomaineApplicatif {
   id: string

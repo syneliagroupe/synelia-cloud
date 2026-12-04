@@ -369,6 +369,10 @@ const projets = {
         ['emetteur', 'renouvellementAuto', 'expire'],
       ),
       quotaDomaines: objet({ utilises: entier(), total: entier() }, ['utilises', 'total']),
+      ciblesDisponibles: tableau(
+        liste(['vm', 'k8s', 'vm_partagee']),
+        'Cibles de calcul qu’un nouveau projet peut choisir (`ProjetCreation.cible`) : elles dépendent du socle de la zone applicative de la plateforme, pas de l’Espace du client. Absent : inconnu, tout est proposé et le `422` tranche.',
+      ),
     },
     ['zone', 'wildcard', 'ingress', 'certificat', 'quotaDomaines'],
     'Zone offerte à l’organisation : la première mise en ligne ne dépend pas d’un achat de domaine.',

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MAINTENANT, TVA_PCT } from "@/lib/format";
@@ -10,8 +10,10 @@ import { ESPACES, K8S_CLUSTERS, PROJETS, ZONE_APPLICATIVE } from "@/lib/mock";
 import {
   SITE_LABEL,
   type EspaceCloud,
+  type CibleProjet,
   type K8sCluster,
   type Projet,
+  type ZoneApplicative,
 } from "@/lib/types";
 import { MicroLabel } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,9 +37,32 @@ import {
   creerRessource,
   estActif,
   estTravail,
+  requete,
   suivreTravail,
 } from "@/lib/api/client";
 import { PRIX, prixControlPlane, prixMachine } from "@/lib/tarifs";
+
+/** Où tournent les services du projet. Fixé à la création. */
+const CIBLES: Array<{ id: CibleProjet; titre: string; phrase: string }> = [
+  {
+    id: "k8s",
+    titre: "Kubernetes partagé",
+    phrase:
+      "Un espace isolé (namespace) sur le cluster applicatif de la plateforme. Mise à l’échelle et redémarrage automatiques.",
+  },
+  {
+    id: "vm_partagee",
+    titre: "Hôte Docker partagé",
+    phrase:
+      "Vos conteneurs Docker Compose sur l’hôte Docker de la plateforme, dans un réseau propre au projet. Le moins cher ; le noyau est partagé avec d’autres clients.",
+  },
+  {
+    id: "vm",
+    titre: "Machine Docker dédiée",
+    phrase:
+      "Une machine virtuelle créée pour ce projet seul, ses services en conteneurs Docker Compose. Isolation complète, facturée comme une machine.",
+  },
+];
 
 const ETAPES = [
   { numero: 1, titre: "Projet" },
@@ -116,6 +141,18 @@ export default function NouveauProjet() {
   );
 
   const [conditions, setConditions] = useState(false);
+  const [cible, setCible] = useState<CibleProjet>("k8s");
+  // Les cibles dépendent du socle de la zone applicative de la plateforme, pas de
+  // l'Espace choisi. Non lue ou absente : inconnu, tout reste proposé.
+  const [ciblesDisponibles, setCiblesDisponibles] = useState<CibleProjet[]>();
+  useEffect(() => {
+    if (estActif())
+      requete<ZoneApplicative>("/zone-applicative").then(
+        (z) => setCiblesDisponibles(z.ciblesDisponibles),
+        () => {},
+      );
+  }, []);
+  const cibleChoisie = CIBLES.find((c) => c.id === cible)!;
 
   const espace =
     espacesCol.items.find((e) => e.id === espaceId) ?? espaceCourant;
@@ -191,6 +228,7 @@ export default function NouveauProjet() {
           etiquettes,
           espaceId: espace.id,
           clusterId,
+          cible,
           environnements: ["Production"],
         }).then((r) => {
           if (estTravail(r)) {
@@ -233,7 +271,7 @@ export default function NouveauProjet() {
             ton: "info",
             titre: `Création de ${nom} lancée`,
             detail: mutualise
-              ? "L’espace isolé du projet est créé sur le cluster applicatif. Suivi dans le centre de tâches."
+              ? `${cibleChoisie.titre} : l’hébergement du projet est en préparation. Suivi dans le centre de tâches.`
               : clusterMode === "nouveau"
                 ? "Le cluster est provisionné, puis le load balancer et la zone applicative. Suivi dans le centre de tâches."
                 : "Le load balancer et la zone applicative sont en cours de provisionnement. Suivi dans le centre de tâches.",
@@ -334,10 +372,10 @@ export default function NouveauProjet() {
               <Petit cle="Étiquettes" valeur={String(etiquettes.length)} />
               <Petit cle="Espace Cloud" valeur={sansEspace ? "—" : espace.code} mono />
               <Petit
-                cle="Cluster"
+                cle={mutualise ? "Hébergement" : "Cluster"}
                 valeur={
                   mutualise
-                    ? "Applicatif partagé"
+                    ? cibleChoisie.titre
                     : clusterMode === "nouveau"
                       ? `Nouveau · ${tailleChoisie.nom}`
                       : "Existant"
@@ -458,12 +496,37 @@ export default function NouveauProjet() {
           </Field>
 
           {mutualise ? (
-            <Callout ton="violet" titre="Cluster applicatif de la plateforme">
-              Le projet reçoit son propre espace isolé (namespace) sur le
-              cluster Kubernetes applicatif : aucun cluster ni load balancer
-              n’est créé ni facturé à cette étape. Un service devient joignable
-              sur Internet en y branchant votre domaine.
-            </Callout>
+            <div>
+              <MicroLabel className="mb-1.5">Hébergement des services</MicroLabel>
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+                {CIBLES.map((c) => {
+                  const absente = ciblesDisponibles ? !ciblesDisponibles.includes(c.id) : false;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      disabled={absente}
+                      aria-pressed={cible === c.id}
+                      onClick={() => setCible(c.id)}
+                      className={cn(
+                        "rounded-[10px] border-2 bg-white p-4 text-left transition-colors disabled:cursor-not-allowed disabled:bg-g-50",
+                        cible === c.id ? "border-p-700" : "border-g-300 enabled:hover:border-p-400",
+                      )}
+                    >
+                      <span className="type-h3 block">{c.titre}</span>
+                      <span className="mt-1.5 block text-[12.5px] leading-relaxed text-g-700">
+                        {absente
+                          ? "Non proposé sur cette plateforme pour l’instant."
+                          : c.phrase}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-[11.5px] text-g-500">
+                Ce choix ne se change pas après la création. Un service devient joignable sur Internet en y branchant votre domaine.
+              </p>
+            </div>
           ) : (
             <>
               <div>
@@ -577,9 +640,9 @@ export default function NouveauProjet() {
                 },
                 { cle: "Espace Cloud", valeur: sansEspace ? "—" : espace.code },
                 {
-                  cle: "Cluster Kubernetes",
+                  cle: mutualise ? "Hébergement" : "Cluster Kubernetes",
                   valeur: mutualise
-                    ? "Cluster applicatif de la plateforme · espace isolé"
+                    ? cibleChoisie.titre
                     : clusterMode === "nouveau"
                       ? `Nouveau (${tailleChoisie.nom} · ${tailleChoisie.noeuds} nœuds · ${tailleChoisie.vcpu} vCPU · ${tailleChoisie.ramGo} Go)`
                       : `${clusterExistantChoisi?.nom ?? "—"} · v${clusterExistantChoisi?.version ?? ""}`,

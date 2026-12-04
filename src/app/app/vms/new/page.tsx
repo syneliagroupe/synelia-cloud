@@ -215,16 +215,6 @@ export default function NouvellesVms() {
       prixMensuel: number;
     }>;
   } | null>(null);
-  useEffect(() => {
-    if (!estActif()) return;
-    Promise.all([
-      requete<NonNullable<typeof catalogue>["images"]>("/catalogue/images"),
-      requete<NonNullable<typeof catalogue>["gabarits"]>("/catalogue/gabarits"),
-    ]).then(
-      ([images, gabarits]) => setCatalogue({ images, gabarits }),
-      () => {},
-    );
-  }, []);
   const IMAGES_SYNELIA = estActif()
     ? (catalogue?.images ?? []).map((i) => ({
         id: i.id,
@@ -292,6 +282,19 @@ export default function NouvellesVms() {
   const [planification, setPlanification] = useState(false);
   const [conditions, setConditions] = useState(false);
 
+  // Le catalogue dépend du socle de l'Espace : on le relit quand l'Espace change.
+  useEffect(() => {
+    if (!estActif()) return;
+    const q = `?espaceId=${encodeURIComponent(espaceId)}`;
+    Promise.all([
+      requete<NonNullable<typeof catalogue>["images"]>(`/catalogue/images${q}`),
+      requete<NonNullable<typeof catalogue>["gabarits"]>(`/catalogue/gabarits${q}`),
+    ]).then(
+      ([images, gabarits]) => setCatalogue({ images, gabarits }),
+      () => {},
+    );
+  }, [espaceId]);
+
   useEffect(() => {
     if (!catalogue || IMAGES_SYNELIA.length === 0 || FLAVORS.length === 0)
       return;
@@ -327,15 +330,14 @@ export default function NouvellesVms() {
     espaces.items.find((e) => e.id === espaceId) ?? espaces.items[0];
   const ipDediee = useCapacite("ip_dediee", espaceId);
   const lbPropose = useCapacite("lb", espaceId);
-  // Un socle sans gabarits n'a que le dimensionnement libre à offrir. En mode
-  // API la création envoie encore un gabarit : ce chemin reste à brancher.
-  const tailleLibre =
-    !estActif() && !!espace?.capacites?.includes("taille_libre");
+  // Les gabarits restent proposés partout ; la taille libre s'y ajoute là où
+  // le socle la porte (ailleurs le triplet doit égaler un gabarit, sinon 422).
+  const tailleLibre = useCapacite("taille_libre", espaceId);
   useEffect(() => {
-    if (tailleLibre) setPersonnalise(true);
+    if (!tailleLibre.presente) setPersonnalise(false);
     if (!ipDediee.presente) setIpPublique(false);
     if (!lbPropose.presente) setLb("");
-  }, [tailleLibre, ipDediee.presente, lbPropose.presente]);
+  }, [tailleLibre.presente, ipDediee.presente, lbPropose.presente]);
 
   // Périmètre de l'étape Réseau : les quatre collections filtrées à l'espace
   // choisi, sur le même motif que `/app/reseau` (`n.espaceId === espace.id`).
@@ -501,15 +503,15 @@ export default function NouvellesVms() {
         appel: () =>
           Promise.all([
             requete<Array<{ id: string; nom: string; famille: string }>>(
-              "/catalogue/images",
+              `/catalogue/images?espaceId=${encodeURIComponent(espace.id)}`,
             ),
             requete<Array<{ vcpu: number; ramGo: number; diskGo: number }>>(
-              "/catalogue/gabarits",
+              `/catalogue/gabarits?espaceId=${encodeURIComponent(espace.id)}`,
             ),
           ]).then(([images, gabarits]) => {
             if (images.length === 0)
               throw new Error("Aucune image système au catalogue.");
-            if (gabarits.length === 0)
+            if (!personnalise && gabarits.length === 0)
               throw new Error("Aucun gabarit au catalogue.");
             return creerRessource("/vms/lot", {
               espaceId: espace.id,
@@ -559,6 +561,15 @@ export default function NouvellesVms() {
                 // 485 Go (2026-09-09), et le gabarit `medium` du catalogue
                 // (2 vCPU/4 Go/40 Go) a construit à trois reprises sans
                 // erreur en direct sur dev01 — voir DEMO-TODO.md.
+                // Taille libre : le triplet part tel quel, sans gabarit.
+                if (personnalise)
+                  return {
+                    nom: m.nom,
+                    imageId: image.id,
+                    vcpu: m.vcpu,
+                    ramGo: m.ram,
+                    diskGo: m.disk,
+                  };
                 const gabarit = [...gabarits].reduce((best, g) => {
                   const ecart = (x: typeof g) =>
                     Math.abs(x.vcpu - m.vcpu) * 100 +
@@ -856,14 +867,17 @@ export default function NouvellesVms() {
                 </Field>
               </div>
 
-              {!estActif() && !tailleLibre && (
-                <Switch
-                  checked={personnalise}
-                  onChange={setPersonnalise}
-                  label="Personnaliser les caractéristiques"
-                  description="Plutôt que de choisir un gabarit prédéfini, réglez vCPU, mémoire et disque librement."
-                />
-              )}
+              <Switch
+                checked={personnalise}
+                onChange={setPersonnalise}
+                disabled={!tailleLibre.presente}
+                label="Personnaliser les caractéristiques"
+                description={
+                  tailleLibre.presente
+                    ? "Plutôt que de choisir un gabarit prédéfini, réglez vCPU, mémoire et disque librement."
+                    : tailleLibre.raison
+                }
+              />
 
               {personnalise ? (
                 <Card>
@@ -893,12 +907,12 @@ export default function NouvellesVms() {
                       step={10}
                       unite="Go"
                     />
-                    <Switch
+                    {!estActif() && <Switch
                       checked={gpu}
                       onChange={setGpu}
                       label="Ajouter un vGPU"
                       description="Partage temporel d’une carte, 8 Go de mémoire vidéo. Disponible sur le site d’Abidjan uniquement."
-                    />
+                    />}
                   </div>
                 </Card>
               ) : (

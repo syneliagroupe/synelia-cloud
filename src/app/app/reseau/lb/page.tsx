@@ -154,7 +154,7 @@ export default function LoadBalancers() {
         titre="Load balancers"
         sousTitre={
           estActif()
-            ? 'Répartition de charge Octavia en couche 4 ou 7, publique ou interne, avec règles de routage et health checks. Le pare-feu applicatif, la limitation de débit et la terminaison TLS automatique ne sont pas encore portés.'
+            ? 'Répartition de charge en couche 4 ou 7, publique ou interne, avec règles de routage et health checks. Le pare-feu applicatif, la limitation de débit et la terminaison TLS automatique ne sont pas encore portés.'
             : 'Répartition de charge en couche 4 ou 7, publique ou interne, avec terminaison TLS automatique, règles de routage, pare-feu applicatif OWASP et limitation de débit.'
         }
         actions={
@@ -255,6 +255,11 @@ function AssistantLb({ onFermer }: { onFermer: () => void }) {
   const [nom, setNom] = useState('lb-nouveau')
   const [layer, setLayer] = useState<'l4' | 'l7'>('l7')
   const [exposure, setExposure] = useState<'public' | 'interne'>('public')
+  // Un load balancer public consomme une IP publique : sans elle, interne seulement.
+  const ipDediee = useCapacite('ip_dediee')
+  useEffect(() => {
+    if (!ipDediee.presente) setExposure('interne')
+  }, [ipDediee.presente])
   const [vipMode, setVipMode] = useState<'existante' | 'nouvelle'>('existante')
   const [vip, setVip] = useState('')
   const [portHttps, setPortHttps] = useState(443)
@@ -266,7 +271,7 @@ function AssistantLb({ onFermer }: { onFermer: () => void }) {
   const [redirection, setRedirection] = useState(!api)
   const [protoL4, setProtoL4] = useState('TCP')
   const [portL4, setPortL4] = useState(5432)
-  const [algo, setAlgo] = useState<LoadBalancer['algo']>('least_conn')
+  const [algo, setAlgo] = useState<LoadBalancer['algo']>('round_robin')
   const [sticky, setSticky] = useState(true)
   const [cibles, setCibles] = useState<string[]>([])
   const [waf, setWaf] = useState(!api)
@@ -500,13 +505,16 @@ function AssistantLb({ onFermer }: { onFermer: () => void }) {
                   key={v}
                   type="button"
                   onClick={() => setExposure(v)}
+                  disabled={v === 'public' && !ipDediee.presente}
                   className={cn(
-                    'rounded-[10px] border-2 bg-white p-4 text-left transition-colors',
-                    exposure === v ? 'border-p-700' : 'border-g-300 hover:border-p-400',
+                    'rounded-[10px] border-2 bg-white p-4 text-left transition-colors disabled:cursor-not-allowed disabled:bg-g-50',
+                    exposure === v ? 'border-p-700' : 'border-g-300 enabled:hover:border-p-400',
                   )}
                 >
                   <span className="type-h3 block">{t}</span>
-                  <span className="mt-1.5 block text-[12.5px] leading-relaxed text-g-700">{d}</span>
+                  <span className="mt-1.5 block text-[12.5px] leading-relaxed text-g-700">
+                    {v === 'public' && !ipDediee.presente ? ipDediee.raison : d}
+                  </span>
                 </button>
               ))}
             </div>

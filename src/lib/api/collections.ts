@@ -94,6 +94,8 @@ export function endpointDe(nom: string): string | undefined {
   if (variables) return `/projets/${encodeURIComponent(variables[1])}/variables`
   const elevations = /^elevations-(.+)$/.exec(nom)
   if (elevations) return `/admin/equipe/${encodeURIComponent(elevations[1])}/elevation`
+  const plagesIp = /^plages-ip-(.+)$/.exec(nom)
+  if (plagesIp) return `/admin/backends/${encodeURIComponent(plagesIp[1])}/plages-ip`
   const comptesHebergement = /^comptes-hebergement-(.+)$/.exec(nom)
   if (comptesHebergement) {
     return `/web/hebergements/${encodeURIComponent(comptesHebergement[1])}/comptes-fichiers`

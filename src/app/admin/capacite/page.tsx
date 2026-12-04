@@ -10,6 +10,7 @@ import {
   MARGE_BACKENDS,
   ORGANISATIONS,
   PLACEMENTS,
+  PLAGES_IP,
   SYNTHESE_PLATEFORME,
   VMS,
 } from '@/lib/mock'
@@ -22,23 +23,26 @@ import {
   type CapaciteSocle,
   type Organisation,
   type Placement,
+  type PlageIp,
 } from '@/lib/types'
 import { Badge, MicroLabel } from '@/components/ui/badge'
 import { Button, ButtonLink } from '@/components/ui/button'
 import { GatedAction, Tabs } from '@/components/ui/display'
 import { Field, Input, Select, Switch } from '@/components/ui/field'
 import { Card, CardHeader, Callout, KeyValueList, PageHeader } from '@/components/composition/card'
+import { EmptyState } from '@/components/composition/states'
 import { QuotaBar, StatTile, HistoriqueSimule } from '@/components/composition/metrics'
 import { BackendGauge, AvertissementMigration } from '@/components/business/infra'
 import { useApp } from '@/components/app/contexte'
 import { useCollection } from '@/components/app/atelier'
 import { BoutonAction, BoutonFormulaire, useOperation } from '@/components/app/actions'
-import { creerRessource, estActif, modifierRessource, requete } from '@/lib/api/client'
+import { creerRessource, estActif, modifierRessource, requete, supprimerRessource } from '@/lib/api/client'
 import { useLectureDegradable } from '@/lib/api/degradable'
 
 const ONGLETS = [
   { id: 'socles', label: 'Socles et capacité' },
   { id: 'placement', label: 'Placement par espace' },
+  { id: 'adresses', label: 'Adresses publiques' },
   { id: 'projection', label: 'Projection de saturation' },
   { id: 'marge', label: 'Marge par socle' },
 ]
@@ -711,6 +715,8 @@ export default function Capacite() {
         </div>
       )}
 
+      {onglet === 'adresses' && <PlagesIp socles={BACKENDS_LUS.filter((b) => b.capacites)} />}
+
       {onglet === 'placement' && (
         <div className="space-y-4">
           <Card>
@@ -1218,5 +1224,136 @@ export default function Capacite() {
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * Les plages d'adresses publiques d'un socle. Une IP commandée par un client
+ * sort de ces plages ; quand elles sont pleines, la commande est refusée.
+ */
+function PlagesIp({ socles }: { socles: Backend[] }) {
+  const [choisi, setChoisi] = useState('')
+  const socle = socles.find((b) => b.id === choisi) ?? socles[0]
+  const id = socle?.id ?? 'aucun'
+  const endpoint = `/admin/backends/${encodeURIComponent(id)}/plages-ip`
+  const plages = useCollection<PlageIp>(
+    `plages-ip-${id}`,
+    PLAGES_IP.filter((p) => p.backendId === id),
+  )
+  if (!socle) {
+    return (
+      <EmptyState
+        titre="Aucun socle à doter"
+        phrase="Les plages publiques se posent sur un socle OpenStack ou Proxmox VE déclaré. Déclarez-en un d’abord."
+      />
+    )
+  }
+  const distribue = socle.capacites?.includes('ip_dediee') ?? false
+  return (
+    <Card>
+      <CardHeader
+        titre="Plages d’adresses publiques"
+        sousTitre="Une adresse commandée par un client sort des plages de son socle. La première adresse de chaque plage est la passerelle : elle n’est jamais attribuée."
+        actions={
+          <BoutonFormulaire
+            libelle="Ajouter une plage"
+            icone={<Plus size={14} />}
+            action="capacity.manage"
+            titre={`Ajouter une plage à ${socle.code}`}
+            description="La plage doit être routée jusqu’à ce socle avant d’être ajoutée : la plateforme attribue les adresses, elle ne les annonce pas."
+            champs={[{ id: 'cidr', label: 'Plage (CIDR)', placeholder: '102.176.40.0/28', obligatoire: true }]}
+            libelleValider="Ajouter"
+            operation={(v) => {
+              const cidr = String(v.cidr).trim()
+              return {
+                titre: `Plage ${cidr} ajoutée à ${socle.code}`,
+                appel: () => creerRessource(endpoint, { cidr }),
+                effet: () =>
+                  plages.creer({
+                    id: plages.identifiant('plg'),
+                    backendId: socle.id,
+                    cidr,
+                    total: Math.max(0, 2 ** (32 - Number(cidr.split('/')[1] ?? 32)) - 3),
+                    attribuees: 0,
+                  }),
+                effetFinal: () => plages.recharger(),
+              }
+            }}
+          />
+        }
+      />
+      <div className="mb-4 max-w-xs">
+        <Field label="Socle">
+          <Select value={socle.id} onChange={(e) => setChoisi(e.target.value)}>
+            {socles.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.code} · {BACKEND_LABEL[b.type]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      {!distribue && (
+        <Callout ton="warn" titre="Ce socle ne distribue pas d’adresse publique">
+          Ses clients voient la fonction « non proposée ». Sur Proxmox VE, renseignez d’abord le pont public dans la
+          connexion du socle ; une plage ajoutée avant reste inutilisée.
+        </Callout>
+      )}
+      {plages.items.length === 0 ? (
+        <p className="mt-3 text-[12.5px] leading-relaxed text-g-700">
+          Aucune plage sur {socle.code} : toute commande d’adresse publique y est refusée.
+        </p>
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[520px] text-left">
+            <thead>
+              <tr className="border-b border-g-300">
+                {['Plage', 'Attribuables', 'Attribuées', 'Libres', ''].map((t) => (
+                  <th key={t} className="px-3 py-2">
+                    <MicroLabel>{t}</MicroLabel>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {plages.items.map((p) => (
+                <tr key={p.id} className="border-b border-g-100 last:border-0">
+                  <td className="px-3 py-2.5 font-mono text-[12px] font-semibold text-ink">{p.cidr}</td>
+                  <td className="px-3 py-2.5 text-[12px] text-g-700">{num(p.total)}</td>
+                  <td className="px-3 py-2.5 text-[12px] text-g-700">{num(p.attribuees)}</td>
+                  <td className="px-3 py-2.5 text-[12px] text-g-700">
+                    {p.total - p.attribuees > 0 ? num(p.total - p.attribuees) : <Badge tone="warn" size="sm">Épuisée</Badge>}
+                  </td>
+                  <td className="px-3 py-2.5 text-right">
+                    <GatedAction
+                      autorise={p.attribuees === 0}
+                      message="Des adresses de cette plage sont attribuées : libérez-les d’abord."
+                    >
+                      <BoutonAction
+                        libelle="Retirer"
+                        variant="ghost"
+                        confirmation={{
+                          ressource: p.cidr,
+                          titre: `Retirer la plage ${p.cidr} ?`,
+                          pertes: ['Plus aucune adresse de cette plage ne pourra être commandée'],
+                          libelleAction: 'Retirer',
+                        }}
+                        operation={{
+                          action: 'capacity.manage',
+                          titre: `Plage ${p.cidr} retirée de ${socle.code}`,
+                          appel: () => supprimerRessource(endpoint, p.id, p.cidr),
+                          effet: () => plages.supprimer(p.id),
+                          effetFinal: () => plages.recharger(),
+                        }}
+                      />
+                    </GatedAction>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
   )
 }

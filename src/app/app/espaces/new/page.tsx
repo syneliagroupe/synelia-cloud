@@ -6,7 +6,18 @@ import { Check, Network, Server, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { money, num, ventilationTva } from "@/lib/format";
 import { MAINTENANT, slaLibelle } from "@/lib/format";
-import { SITE_LABEL, SITES, type EspaceCloud, type Site } from "@/lib/types";
+import {
+  BACKEND_LABEL,
+  CAPACITES_SOCLE,
+  CAPACITE_LIBELLE,
+  ISOLATION_LIBELLE,
+  SITE_LABEL,
+  SITES,
+  type EspaceCloud,
+  type Site,
+  type SocleDisponible,
+} from "@/lib/types";
+import { soclesDeLOrg } from "@/lib/mock/iaas";
 import type { BackupPlan, Offer } from "@/lib/types";
 import { BACKUP_PLANS, ESPACES, OFFRES } from "@/lib/mock";
 import { Badge, MicroLabel } from "@/components/ui/badge";
@@ -24,11 +35,11 @@ import { BoutonPrepaiementPaystack } from "@/components/composition/paystack";
 import { useApp } from "@/components/app/contexte";
 import { useAtelier, useCollection } from "@/components/app/atelier";
 import { useOperation } from "@/components/app/actions";
-import { creerRessource, estActif } from "@/lib/api/client";
+import { creerRessource, estActif, requete } from "@/lib/api/client";
 
 const ETAPES = [
   { numero: 1, titre: "Offre" },
-  { numero: 2, titre: "Site" },
+  { numero: 2, titre: "Site et socle" },
   { numero: 3, titre: "Réseau" },
   { numero: 4, titre: "Options" },
   { numero: 5, titre: "Récapitulatif" },
@@ -91,6 +102,21 @@ export default function NouvelEspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [OFFRES_ESPACE]);
   const [site, setSite] = useState<Site>("ABJ");
+  // Les socles ouverts à l'organisation. Si la lecture échoue, la liste reste
+  // vide et la création part sans `backendId` : le backend prend son défaut.
+  const [socles, setSocles] = useState<SocleDisponible[]>(() =>
+    estActif() ? [] : soclesDeLOrg("org-dba"),
+  );
+  useEffect(() => {
+    if (estActif())
+      requete<SocleDisponible[]>("/catalogue/socles").then(setSocles, () => {});
+  }, []);
+  const [socleId, setSocleId] = useState("");
+  const soclesDuSite = socles.filter((s) => s.site === site);
+  const socle =
+    soclesDuSite.find((s) => s.id === socleId) ??
+    soclesDuSite.find((s) => s.parDefaut) ??
+    soclesDuSite[0];
   const [code, setCode] = useState("");
   const [cidr, setCidr] = useState("10.6.0.0/22");
   const [dnsInterne, setDnsInterne] = useState(true);
@@ -162,7 +188,13 @@ export default function NouvelEspace() {
   );
 
   const peutContinuer =
-    etape === 3 ? codeValide && cidrValide : etape === 5 ? conditions : true;
+    etape === 2
+      ? socles.length === 0 || soclesDuSite.length > 0
+      : etape === 3
+        ? codeValide && cidrValide
+        : etape === 5
+          ? conditions
+          : true;
 
   // Catalogue réel pas encore chargé (mode API, premier rendu) : un état
   // d'attente plutôt qu'un plantage sur `offre.specs`/`offre.prix` undefined.
@@ -201,6 +233,7 @@ export default function NouvelEspace() {
                 cle="Site"
                 valeur={site === "ABJ" ? "Abidjan" : "Grand-Bassam"}
               />
+              {socle && <Petit cle="Socle" valeur={BACKEND_LABEL[socle.type]} />}
               <Petit cle="Plage réseau" valeur={cidr} mono />
               <Petit cle="vCPU · Mémoire" valeur={offre.specs} />
               {SITES.length > 1 && <Petit cle="PRA inter-site" valeur={pra ? "Activé" : "Non"} />}
@@ -253,6 +286,7 @@ export default function NouvelEspace() {
                         code,
                         offerId,
                         site,
+                        backendId: socle?.id,
                         cidr,
                         quota: quotaDepuisSpecs(offre.specs),
                         dnsInterne: dnsInterne
@@ -271,6 +305,12 @@ export default function NouvelEspace() {
                   offerId,
                   offreNom: offre.nom,
                   site,
+                  ...(socle && {
+                    backendId: socle.id,
+                    backendType: socle.type,
+                    isolation: socle.isolation,
+                    capacites: socle.capacites,
+                  }),
                   cidr,
                   quota: quotaDepuisSpecs(offre.specs),
                   usage: { vcpu: 0, ramGo: 0, stockageTo: 0 },
@@ -422,12 +462,58 @@ export default function NouvelEspace() {
             de votre part, et une attestation de résidence est générable à tout
             moment depuis vos paramètres.
           </Callout>
-          <Callout ton="info" titre="Le placement technique n’est pas exposé">
-            Vous choisissez le site physique ; la répartition sur nos
-            hyperviseurs est décidée côté fournisseur. Sur l’offre Cloud
-            Souverain, ce placement est contractuellement limité aux socles open
-            source.
-          </Callout>
+          <Card>
+            <CardHeader
+              titre="Socle"
+              sousTitre="La technologie qui porte l’espace. Elle se choisit une fois : un espace ne change pas de socle, et les deux ne proposent pas les mêmes fonctions."
+            />
+            {soclesDuSite.length === 0 ? (
+              <p className="text-[12.5px] leading-relaxed text-g-700">
+                {socles.length === 0
+                  ? "La liste des socles n’a pas pu être lue : l’espace sera créé sur le socle par défaut du site."
+                  : `Aucun socle n’est ouvert à votre organisation à ${SITE_LABEL[site]}. Choisissez l’autre site, ou demandez l’ouverture au support.`}
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {soclesDuSite.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSocleId(s.id)}
+                    aria-pressed={socle?.id === s.id}
+                    className={cn(
+                      "rounded-[10px] border-2 bg-white p-4 text-left transition-colors",
+                      socle?.id === s.id
+                        ? "border-p-700"
+                        : "border-g-300 hover:border-p-400",
+                    )}
+                  >
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="type-h3">{BACKEND_LABEL[s.type]}</span>
+                      <span className="font-mono text-[11.5px] text-g-500">{s.code}</span>
+                    </span>
+                    <p className="mt-2 text-[12.5px] leading-relaxed text-g-700">
+                      {ISOLATION_LIBELLE[s.isolation]}.
+                    </p>
+                    <dl className="mt-3 space-y-1.5 border-t border-g-100 pt-3">
+                      <Petit
+                        cle="Adresses publiques libres"
+                        valeur={s.ipPubliquesLibres > 0 ? num(s.ipPubliquesLibres) : "Aucune"}
+                      />
+                      <Petit
+                        cle="Non proposé"
+                        valeur={
+                          CAPACITES_SOCLE.filter((c) => !s.capacites.includes(c))
+                            .map((c) => CAPACITE_LIBELLE[c])
+                            .join(" · ") || "Rien : toutes les fonctions sont là"
+                        }
+                      />
+                    </dl>
+                  </button>
+                ))}
+              </div>
+            )}
+          </Card>
         </div>
       )}
 

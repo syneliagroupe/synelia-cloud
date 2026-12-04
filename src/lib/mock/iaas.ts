@@ -11,7 +11,7 @@
  * à 100 % par espace ; la répartition en pourcentage a disparu.
  */
 
-import { CAPACITES_SOCLE } from '../types'
+import { CAPACITES_SOCLE, type PlageIp, type SocleDisponible } from '../types'
 import type {
   Backend,
   Bucket,
@@ -188,6 +188,11 @@ export const BACKENDS: Backend[] = [
     souverain: true,
     saturation: { j30: 38, j60: 44, j90: 51 },
   },
+]
+
+/** Plages publiques par socle. `total` exclut réseau, diffusion et passerelle. */
+export const PLAGES_IP: PlageIp[] = [
+  { id: 'plg-1', backendId: 'bk-os-gra-02', cidr: '102.176.20.0/27', total: 29, attribuees: 5 },
 ]
 
 export const PLACEMENTS: Placement[] = [
@@ -896,6 +901,24 @@ export const espaceById = (id: string) => ESPACES.find((e) => e.id === id)
 export const espaceByCode = (code: string) =>
   ESPACES.find((e) => e.code.toLowerCase() === code.toLowerCase())
 export const backendById = (id: string) => BACKENDS.find((b) => b.id === id)
+
+/** Les socles en ligne ouverts à l'organisation : ce que rend `GET /catalogue/socles`. */
+export const soclesDeLOrg = (orgId: string): SocleDisponible[] =>
+  BACKENDS.filter(
+    (b) =>
+      b.statut === 'en_ligne' &&
+      b.affectation &&
+      (b.affectation.mode === 'toutes' || b.affectation.orgIds?.includes(orgId)),
+  ).map((b, i) => ({
+    id: b.id,
+    code: b.code,
+    type: b.type,
+    site: b.site,
+    isolation: b.isolation ?? 'dure',
+    capacites: (b.capacites ?? []).filter((c) => !b.capacitesDesactivees?.includes(c)),
+    ipPubliquesLibres: b.capacites?.includes('ip_dediee') ? 12 : 0,
+    parDefaut: i === 0,
+  }))
 export const vmById = (id: string) => VMS.find((v) => v.id === id)
 export const vmsDeLEspace = (espaceId: string) => VMS.filter((v) => v.espaceId === espaceId)
 export const clusterById = (id: string) => K8S_CLUSTERS.find((c) => c.id === id)

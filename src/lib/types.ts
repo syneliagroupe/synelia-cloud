@@ -154,6 +154,7 @@ export interface EspaceCloud {
 export const CAPACITES_SOCLE = [
   'k8s',
   'lb',
+  'lb.algo_avance',
   'ip_dediee',
   'ip_a_chaud',
   'publication_ports',
@@ -173,6 +174,7 @@ export type Isolation = 'dure' | 'applicative'
 export const CAPACITE_LIBELLE: Record<CapaciteSocle, string> = {
   k8s: 'Kubernetes managé',
   lb: 'Load balancers',
+  'lb.algo_avance': 'Répartition avancée des load balancers',
   ip_dediee: 'Adresses IP publiques dédiées',
   ip_a_chaud: 'Attachement d’une IP publique sans redémarrage',
   publication_ports: 'Publication de ports',

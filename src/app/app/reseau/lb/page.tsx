@@ -257,6 +257,7 @@ function AssistantLb({ onFermer }: { onFermer: () => void }) {
   const [exposure, setExposure] = useState<'public' | 'interne'>('public')
   // Un load balancer public consomme une IP publique : sans elle, interne seulement.
   const ipDediee = useCapacite('ip_dediee')
+  const algoAvance = useCapacite('lb.algo_avance')
   useEffect(() => {
     if (!ipDediee.presente) setExposure('interne')
   }, [ipDediee.presente])
@@ -742,13 +743,13 @@ function AssistantLb({ onFermer }: { onFermer: () => void }) {
           <Card>
             <CardHeader titre="Répartition" />
             <div className="space-y-4">
-              <Field label="Algorithme">
+              <Field label="Algorithme" hint={algoAvance.presente ? undefined : `Moindre connexion et hash IP source. ${algoAvance.raison}`}>
                 <Select value={algo} onChange={(e) => setAlgo(e.target.value as LoadBalancer['algo'])}>
                   <option value="round_robin">Round-robin — répartition égale, simple</option>
-                  <option value="least_conn">
+                  <option value="least_conn" disabled={!algoAvance.presente}>
                     Moindre connexion — envoie vers la cible la moins chargée
                   </option>
-                  <option value="source_hash">
+                  <option value="source_hash" disabled={!algoAvance.presente}>
                     Hash IP source — même client, même cible, sans cookie
                   </option>
                   <option value="weighted">Pondéré — selon le poids de chaque cible</option>

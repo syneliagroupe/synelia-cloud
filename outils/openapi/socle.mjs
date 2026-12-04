@@ -107,6 +107,7 @@ export const BACKENDS = ['openstack', 'proxmox', 'cloudstack', 'vsphere', 'hyper
 export const CAPACITES_SOCLE = [
   'k8s',
   'lb',
+  'lb.algo_avance',
   'ip_dediee',
   'ip_a_chaud',
   'publication_ports',

@@ -1,30 +1,39 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowRightLeft, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { cn, seededSeries, trendSeries } from '@/lib/utils'
-import { dateCourte, money, num, pct, toHumain } from '@/lib/format'
+import { MAINTENANT, dateCourte, money, num, pct, toHumain } from '@/lib/format'
 import {
   BACKENDS,
   ESPACES,
   MARGE_BACKENDS,
+  ORGANISATIONS,
   PLACEMENTS,
   SYNTHESE_PLATEFORME,
   VMS,
 } from '@/lib/mock'
-import { BACKEND_LABEL, SITES, SITE_COURT, type Backend, type Placement } from '@/lib/types'
+import {
+  BACKEND_LABEL,
+  CAPACITE_LIBELLE,
+  SITES,
+  SITE_COURT,
+  type Backend,
+  type CapaciteSocle,
+  type Organisation,
+  type Placement,
+} from '@/lib/types'
 import { Badge, MicroLabel } from '@/components/ui/badge'
 import { Button, ButtonLink } from '@/components/ui/button'
 import { GatedAction, Tabs } from '@/components/ui/display'
 import { Field, Input, Select, Switch } from '@/components/ui/field'
-import { ConfirmDialog } from '@/components/ui/overlay'
 import { Card, CardHeader, Callout, KeyValueList, PageHeader } from '@/components/composition/card'
 import { QuotaBar, StatTile, HistoriqueSimule } from '@/components/composition/metrics'
-import { BackendGauge, PlacementSlider, AvertissementMigration } from '@/components/business/infra'
+import { BackendGauge, AvertissementMigration } from '@/components/business/infra'
 import { useApp } from '@/components/app/contexte'
 import { useCollection } from '@/components/app/atelier'
 import { BoutonAction, BoutonFormulaire, useOperation } from '@/components/app/actions'
-import { estActif, modifierRessource, requete } from '@/lib/api/client'
+import { creerRessource, estActif, modifierRessource, requete } from '@/lib/api/client'
 import { useLectureDegradable } from '@/lib/api/degradable'
 
 const ONGLETS = [
@@ -54,24 +63,38 @@ export default function Capacite() {
   const { degrade } = useLectureDegradable('/admin/capacite')
   const [onglet, setOnglet] = useState('socles')
   const [espaceId, setEspaceId] = useState(ESPACES_LUS[0]?.id ?? '')
-  const [rebalance, setRebalance] = useState(false)
-  const [repartition, setRepartition] = useState<Array<{ backendId: string; percent: number }>>([])
+  const [socleChoisi, setSocleChoisi] = useState('')
+  const organisations = useCollection<Organisation>('organisations', ORGANISATIONS)
 
   const espace = ESPACES_LUS.find((e) => e.id === espaceId)
   const placementsEspace = placements.items.filter((p) => p.espaceId === espaceId)
 
-  /** Remplace la répartition de l'espace courant par celle qui vient d'être réglée. */
-  const appliquerRepartition = (parts: Array<{ backendId: string; percent: number }>) => {
-    if (parts.length === 0) return
+  const socleActuel = placementsEspace[0]?.backendId ?? espace?.backendId ?? ''
+  const socleVise = socleChoisi || socleActuel
+  const machinesEspace = VMS_LUES.filter((v) => v.espaceId === espaceId).length
+
+  /** Un espace, un socle : le placement est une seule ligne à 100 %. */
+  const placer = (backendId: string) => {
     placements.supprimer(placementsEspace.map((p) => p.id))
-    placements.creer(
-      parts.map((part) => ({
-        id: placements.identifiant('pl'),
-        espaceId,
-        backendId: part.backendId,
-        percent: part.percent,
-      })),
-      'fin',
+    placements.creer([{ id: placements.identifiant('pl'), espaceId, backendId, percent: 100 }], 'fin')
+  }
+
+  const tester = (b: Backend) => {
+    if (!estActif()) {
+      pousser({ ton: 'info', titre: `Test de ${b.code}`, detail: 'Démonstration : aucun socle réel à joindre en mode maquette.' })
+      return
+    }
+    requete<{ ok: boolean; message?: string; version?: string }>(
+      `/admin/backends/${encodeURIComponent(b.id)}/test`,
+      { methode: 'POST', corps: {} },
+    ).then(
+      (r) =>
+        pousser({
+          ton: r.ok ? 'ok' : 'err',
+          titre: r.ok ? `${b.code} répond` : `${b.code} ne répond pas`,
+          detail: r.message ?? r.version,
+        }),
+      (e: Error) => pousser({ ton: 'err', titre: `${b.code} ne répond pas`, detail: e.message }),
     )
   }
   const satures = socles.items.filter((b) => (b.saturation?.j30 ?? 0) > 85)
@@ -101,7 +124,7 @@ export default function Capacite() {
       <PageHeader
         fil={[{ label: 'Espace super admin', href: '/admin' }, { label: 'Capacité & backends' }]}
         titre="Capacité & backends"
-        sousTitre="Le placement multi-socle transparent est un objectif de produit, pas un détail d’exploitation : un Espace Cloud peut être réparti entre plusieurs hyperviseurs, et le client voit sur quel socle tourne chacune de ses machines."
+        sousTitre="Un Espace Cloud vit sur un seul socle, choisi parmi ceux ouverts à son organisation. Le client voit ce socle et ce qu’il propose ou non."
         actions={
           <BoutonFormulaire
             libelle="Déclarer un socle"
@@ -110,7 +133,7 @@ export default function Capacite() {
             icone={<Plus size={14} />}
             action="capacity.manage"
             titre="Déclarer un socle d’hypervision"
-            description="Un socle déclaré n’accueille rien tant qu’il n’est pas en ligne : les sondes tournent d’abord, le placement suit."
+            description="Un socle déclaré est fermé à toutes les organisations tant qu’il n’est pas affecté. Son isolation et ses fonctions viennent du pilote, elles ne se saisissent pas."
             champs={[
               { id: 'code', label: 'Code', placeholder: 'OS-ABJ-02', obligatoire: true },
               {
@@ -120,9 +143,6 @@ export default function Capacite() {
                 options: [
                   { value: 'openstack', label: 'OpenStack' },
                   { value: 'proxmox', label: 'Proxmox VE' },
-                  { value: 'cloudstack', label: 'Apache CloudStack' },
-                  { value: 'vmware', label: 'VMware vSphere' },
-                  { value: 'hyperv', label: 'Microsoft Hyper-V' },
                 ],
               },
               {
@@ -135,18 +155,55 @@ export default function Capacite() {
                   ...SITES.filter((s) => s === 'GBM').map((s) => ({ value: s, label: 'Grand-Bassam' })),
                 ],
               },
-              { id: 'vcpu', label: 'vCPU', type: 'nombre', demi: true, min: 8 },
-              { id: 'ram', label: 'Mémoire', type: 'nombre', demi: true, min: 32, suffixe: 'Go' },
-              { id: 'stockage', label: 'Stockage', type: 'nombre', demi: true, min: 1, suffixe: 'To' },
+              { id: 'url', label: 'URL de l’API', placeholder: 'https://pve-abj-01.interne:8006', obligatoire: true },
+              {
+                id: 'jetonId',
+                label: 'Identifiant du jeton',
+                hint: 'Jeton d’API sur Proxmox, application credential sur OpenStack.',
+                obligatoire: true,
+                demi: true,
+              },
+              {
+                id: 'jetonSecret',
+                label: 'Secret',
+                type: 'mot_de_passe',
+                hint: 'Chiffré à l’écriture, jamais réaffiché.',
+                obligatoire: true,
+                demi: true,
+              },
+              { id: 'noeud', label: 'Nœud', hint: 'Proxmox seulement.', demi: true },
+              { id: 'stockage', label: 'Stockage des disques', hint: 'Proxmox seulement.', demi: true },
+              {
+                id: 'stockageSauvegarde',
+                label: 'Stockage de sauvegarde',
+                hint: 'Proxmox : stockage PBS où écrit vzdump. Vide, une sauvegarde reste sur le disque de l’hôte et la règle 3-2-1 n’est pas tenue.',
+              },
+              {
+                id: 'pontPublic',
+                label: 'Pont public',
+                hint: 'Proxmox : pont relié à l’uplink des plages publiques. Vide, le socle ne distribue aucune IP publique.',
+              },
             ]}
-            valeursDepart={{ type: 'openstack', site: 'ABJ', vcpu: 256, ram: 1024, stockage: 100 }}
+            valeursDepart={{ type: 'openstack', site: 'ABJ' }}
             libelleValider="Déclarer"
-            sansApi="Indisponible : le raccordement d’un socle se fait côté exploitation (configuration du fournisseur), pas depuis cette console."
             operation={(v) => {
               const idSocle = socles.identifiant('bk')
+              // Seuls les champs renseignés partent : un champ vide n'est pas une valeur.
+              const connexion = Object.fromEntries(
+                ['url', 'jetonId', 'noeud', 'stockage', 'stockageSauvegarde', 'pontPublic']
+                  .map((c) => [c, String(v[c] ?? '').trim()])
+                  .filter(([, valeur]) => valeur),
+              ) as NonNullable<Backend['connexion']>
               return {
                 titre: `Socle ${v.code} déclaré`,
-                detail: 'Il reste hors placement jusqu’à sa mise en ligne.',
+                detail: 'Il reste fermé à toutes les organisations jusqu’à son affectation.',
+                appel: () =>
+                  creerRessource('/admin/backends', {
+                    code: v.code,
+                    type: v.type,
+                    site: v.site,
+                    connexion: { ...connexion, jetonSecret: v.jetonSecret },
+                  }),
                 effet: () =>
                   socles.creer({
                     id: idSocle,
@@ -154,14 +211,12 @@ export default function Capacite() {
                     type: v.type as Backend['type'],
                     site: v.site as Backend['site'],
                     statut: 'degrade',
-                    capacite: {
-                      vcpu: Number(v.vcpu),
-                      ramGo: Number(v.ram),
-                      stockageTo: Number(v.stockage),
-                    },
+                    capacite: { vcpu: 0, ramGo: 0, stockageTo: 0 },
                     usage: { vcpuPct: 0, ramPct: 0, stockagePct: 0 },
                     hosts: 0,
-                    souverain: v.type !== 'vmware' && v.type !== 'hyperv',
+                    souverain: true,
+                    connexion: { ...connexion, definiLe: MAINTENANT },
+                    affectation: { mode: 'choisies', orgIds: [] },
                   }),
                 job: {
                   type: 'backend.declare',
@@ -170,10 +225,10 @@ export default function Capacite() {
                     'Vérifier l’accès à l’API du socle',
                     'Inventorier les hôtes',
                     'Déclarer les sondes de supervision',
-                    'Ouvrir le socle au placement',
                   ],
                 },
-                effetFinal: () => socles.modifier(idSocle, { statut: 'en_ligne' }),
+                effetFinal: () =>
+                  estActif() ? socles.recharger() : socles.modifier(idSocle, { statut: 'en_ligne' }),
               }
             }}
           />
@@ -431,6 +486,193 @@ export default function Capacite() {
             </div>
           </Card>
 
+          <Card padding={false}>
+            <div className="border-b border-g-100 px-4 py-3.5">
+              <CardHeader
+                titre="Raccordement et ouverture"
+                sousTitre="À qui chaque socle est ouvert, comment la plateforme s’y connecte, et ce qu’il propose. Un socle sans ligne de connexion utilise celle de la plateforme."
+                className="mb-0"
+              />
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-max border-collapse">
+                <thead>
+                  <tr className="border-b border-g-300 bg-g-050">
+                    {['Socle', 'Isolation', 'Connexion', 'Ouvert à', 'Fonctions', ''].map((h) => (
+                      <th key={h} className="type-micro px-3 py-2 text-left font-semibold text-g-500">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {BACKENDS_LUS.map((b) => {
+                    const coupees = b.capacitesDesactivees ?? []
+                    const orgIds = b.affectation?.orgIds ?? []
+                    return (
+                      <tr key={b.id} className="border-b border-g-100 align-top last:border-0">
+                        <td className="px-3 py-2.5">
+                          <span className="block font-mono text-[12px] font-semibold text-ink">{b.code}</span>
+                          <span className="block text-[11px] text-g-500">{BACKEND_LABEL[b.type]}</span>
+                        </td>
+                        <td className="px-3 py-2.5 text-[12px] text-g-700">
+                          {b.isolation === 'dure' ? 'Dédiée' : b.isolation === 'applicative' ? 'Partagée' : '—'}
+                        </td>
+                        <td className="px-3 py-2.5 text-[12px] text-g-700">
+                          {b.connexion ? (
+                            <>
+                              <span className="block font-mono text-[11.5px]">{b.connexion.url}</span>
+                              <span className="block text-[11px] text-g-500">
+                                {b.connexion.definiLe
+                                  ? `Secret déposé le ${dateCourte(b.connexion.definiLe)}, jamais réaffiché`
+                                  : 'Secret non déposé'}
+                              </span>
+                              {b.type === 'proxmox' && !b.connexion.stockageSauvegarde && (
+                                <span className="mt-0.5 block max-w-[280px] whitespace-normal text-[11px] text-warn">
+                                  Sans stockage de sauvegarde, les sauvegardes restent sur l’hôte : la règle 3-2-1 n’est pas tenue.
+                                </span>
+                              )}
+                              {b.type === 'proxmox' && !b.connexion.pontPublic && (
+                                <span className="mt-0.5 block max-w-[280px] whitespace-normal text-[11px] text-g-500">
+                                  Sans pont public, ce socle ne distribue aucune IP publique.
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          {!b.affectation ? (
+                            <span className="text-[12px] text-g-500">—</span>
+                          ) : b.affectation.mode === 'toutes' ? (
+                            <Badge tone="ok" size="sm">
+                              Toutes les organisations
+                            </Badge>
+                          ) : orgIds.length === 0 ? (
+                            <Badge tone="warn" size="sm">
+                              Fermé — aucune organisation
+                            </Badge>
+                          ) : (
+                            <Badge tone="neutral" size="sm">
+                              {orgIds.length} organisation{orgIds.length > 1 ? 's' : ''}
+                            </Badge>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 text-[12px] text-g-700">
+                          {b.capacites ? (
+                            <>
+                              {b.capacites.length - coupees.length} proposée
+                              {b.capacites.length - coupees.length > 1 ? 's' : ''}
+                              {coupees.length > 0 && (
+                                <span className="block text-[11px] text-warn">
+                                  {coupees.length} coupée{coupees.length > 1 ? 's' : ''} :{' '}
+                                  {coupees.map((c) => CAPACITE_LIBELLE[c]).join(', ')}
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 text-right">
+                          <span className="flex items-center justify-end gap-1.5">
+                            <GatedAction autorise={autorise('capacity.manage')} message={refus('capacity.manage')}>
+                              <Button variant="ghost" size="sm" onClick={() => tester(b)}>
+                                Tester
+                              </Button>
+                            </GatedAction>
+                            <BoutonFormulaire
+                              libelle="Affecter"
+                              variant="ghost"
+                              action="capacity.manage"
+                              titre={`Ouvrir ${b.code}`}
+                              description="Une organisation ne crée d’espace que sur un socle qui lui est ouvert. Retirer une organisation est refusé tant qu’elle garde un espace sur ce socle."
+                              champs={[
+                                {
+                                  id: 'mode',
+                                  label: 'Ouvert à',
+                                  type: 'select',
+                                  options: [
+                                    { value: 'toutes', label: 'Toutes les organisations' },
+                                    { value: 'choisies', label: 'Les organisations choisies ci-dessous' },
+                                  ],
+                                },
+                                ...organisations.items.map((o) => ({
+                                  id: `org:${o.id}`,
+                                  label: o.nom,
+                                  type: 'switch' as const,
+                                  placeholder: 'Ouvert quand le mode est « choisies »',
+                                  demi: true,
+                                })),
+                              ]}
+                              valeursDepart={{
+                                mode: b.affectation?.mode ?? 'choisies',
+                                ...Object.fromEntries(organisations.items.map((o) => [`org:${o.id}`, orgIds.includes(o.id)])),
+                              }}
+                              libelleValider="Enregistrer"
+                              operation={(v) => {
+                                const affectation = {
+                                  mode: v.mode as 'toutes' | 'choisies',
+                                  orgIds: organisations.items.filter((o) => v[`org:${o.id}`]).map((o) => o.id),
+                                }
+                                return {
+                                  titre: `Ouverture de ${b.code} enregistrée`,
+                                  detail:
+                                    affectation.mode === 'toutes'
+                                      ? 'Ouvert à toutes les organisations.'
+                                      : `${affectation.orgIds.length} organisation(s).`,
+                                  appel: () =>
+                                    requete(`/admin/backends/${encodeURIComponent(b.id)}/affectation`, {
+                                      methode: 'PUT',
+                                      corps: affectation,
+                                    }),
+                                  effet: () => socles.modifier(b.id, { affectation }),
+                                  effetFinal: () => socles.recharger(),
+                                }
+                              }}
+                            />
+                            <GatedAction
+                              autorise={Boolean(b.capacites?.length)}
+                              message="Le pilote de ce socle n’a déclaré aucune fonction."
+                            >
+                              <BoutonFormulaire
+                                libelle="Fonctions"
+                                variant="ghost"
+                                action="capacity.manage"
+                                titre={`Fonctions proposées sur ${b.code}`}
+                                description="Le pilote sait faire tout ce qui est listé. Coupez ce qui n’est pas installé sur ce socle — un OpenStack sans répartiteur de charge, par exemple : les clients le verront « non proposé »."
+                                champs={(b.capacites ?? []).map((c) => ({
+                                  id: c,
+                                  label: CAPACITE_LIBELLE[c],
+                                  type: 'switch' as const,
+                                  placeholder: 'Proposée',
+                                  demi: true,
+                                }))}
+                                valeursDepart={Object.fromEntries((b.capacites ?? []).map((c) => [c, !coupees.includes(c)]))}
+                                libelleValider="Enregistrer"
+                                operation={(v) => {
+                                  const capacitesDesactivees = (b.capacites ?? []).filter((c) => !v[c]) as CapaciteSocle[]
+                                  return {
+                                    titre: `Fonctions de ${b.code} enregistrées`,
+                                    detail: `${capacitesDesactivees.length} coupée(s).`,
+                                    appel: () => modifierRessource('/admin/backends', b.id, { capacitesDesactivees }),
+                                    effet: () => socles.modifier(b.id, { capacitesDesactivees }),
+                                    effetFinal: () => socles.recharger(),
+                                  }
+                                }}
+                              />
+                            </GatedAction>
+                          </span>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+
           {enSortie.length > 0 && (
             <Card>
               <CardHeader
@@ -474,11 +716,14 @@ export default function Capacite() {
           <Card>
             <CardHeader
               titre="Placement d’un Espace Cloud"
-              sousTitre="Un espace peut être réparti entre plusieurs socles ; la somme des pourcentages est forcée à 100."
+              sousTitre="Un espace vit sur un seul socle. Il n’en change que vide : un réseau privé ne chevauche pas deux hyperviseurs."
               actions={
                 <Select
                   value={espaceId}
-                  onChange={(e) => setEspaceId(e.target.value)}
+                  onChange={(e) => {
+                    setEspaceId(e.target.value)
+                    setSocleChoisi('')
+                  }}
                   className="w-auto"
                 >
                   {ESPACES_LUS.map((e) => (
@@ -510,44 +755,61 @@ export default function Capacite() {
                   <StatTile libelle="Site" valeur={SITE_COURT[espace.site]} detail={espace.cidr} />
                 </div>
 
-                <PlacementSlider
-                  key={espaceId}
-                  backends={socles.items.filter((b) => b.statut === 'en_ligne')}
-                  initial={
-                    placementsEspace.length > 0
-                      ? placementsEspace.map((p) => ({ backendId: p.backendId, percent: p.percent }))
-                      : [{ backendId: BACKENDS_LUS[0]?.id ?? BACKENDS[1].id, percent: 100 }]
-                  }
-                  onChange={setRepartition}
-                  onAppliquer={appliquerRepartition}
-                />
-
-                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-g-100 pt-4">
+                <div className="flex flex-wrap items-end gap-3 border-t border-g-100 pt-4">
+                  <Field label="Socle de l’espace" className="min-w-[260px]">
+                    <Select value={socleVise} onChange={(e) => setSocleChoisi(e.target.value)}>
+                      {!socleVise && <option value="">Socle par défaut de la plateforme</option>}
+                      {BACKENDS_LUS.filter((b) => b.statut === 'en_ligne' || b.id === socleActuel).map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.code} — {BACKEND_LABEL[b.type]} · {SITE_COURT[b.site]}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
                   <GatedAction
-                    autorise={autorise('capacity.manage')}
-                    message={refus('capacity.manage')}
+                    autorise={machinesEspace === 0 && socleVise !== socleActuel}
+                    message={
+                      machinesEspace > 0
+                        ? `${espace.code} porte ${machinesEspace} machine${machinesEspace > 1 ? 's' : ''} : un espace ne change de socle que vide. Passez par une campagne de migration.`
+                        : 'L’espace est déjà sur ce socle.'
+                    }
                   >
-                    <Button
-                      iconBefore={<ArrowRightLeft size={13} />}
-                      onClick={() => setRebalance(true)}
-                    >
-                      Appliquer le rééquilibrage
-                    </Button>
+                    <BoutonAction
+                      libelle="Placer sur ce socle"
+                      variant="primary"
+                      size="md"
+                      confirmation={{
+                        ressource: espace.code,
+                        titre: `Changer le socle de ${espace.code}`,
+                        libelleAction: 'Placer',
+                        pertes: [
+                          'Les prochaines ressources de l’espace seront créées sur le nouveau socle',
+                          'Les fonctions proposées au client changent avec le socle, et il le voit sur la fiche de l’espace',
+                        ],
+                      }}
+                      operation={{
+                        action: 'capacity.manage',
+                        titre: `${espace.code} placé`,
+                        detail: `Socle ${BACKENDS_LUS.find((b) => b.id === socleVise)?.code ?? socleVise}.`,
+                        appel: () =>
+                          requete('/admin/placements', {
+                            methode: 'PUT',
+                            corps: {
+                              placements: [
+                                {
+                                  id: placementsEspace[0]?.id ?? `${espaceId}-${socleVise}`,
+                                  espaceId,
+                                  backendId: socleVise,
+                                  percent: 100,
+                                },
+                              ],
+                            },
+                          }),
+                        effet: () => placer(socleVise),
+                        effetFinal: () => placements.recharger(),
+                      }}
+                    />
                   </GatedAction>
-                  <BoutonAction
-                    libelle="Simuler l’impact"
-                    variant="ghost"
-                    size="md"
-                    operation={{
-                      ton: 'info',
-                      titre: 'Simulation terminée',
-                      detail: `${placementsEspace.length} socle(s) concerné(s) : migration à chaud possible pour la majorité des machines, redémarrage nécessaire pour celles dont le socle cible change de famille d’hyperviseur. Rien n’a été déplacé.`,
-                    }}
-                  />
-                  <span className="text-[12px] text-g-500">
-                    La simulation liste les machines à déplacer et le mode de migration disponible pour
-                    chacune.
-                  </span>
                 </div>
               </>
             )}
@@ -557,7 +819,7 @@ export default function Capacite() {
             <div className="border-b border-g-100 px-4 py-3.5">
               <CardHeader
                 titre="Placement de tous les espaces"
-                sousTitre="Vue d’ensemble de la répartition, tous clients confondus."
+                sousTitre="Le socle de chaque espace, tous clients confondus."
                 className="mb-0"
               />
             </div>
@@ -565,7 +827,7 @@ export default function Capacite() {
               <table className="w-full min-w-max border-collapse">
                 <thead>
                   <tr className="border-b border-g-300 bg-g-050">
-                    {['Espace', 'Offre', 'Site', 'Répartition', 'Machines', 'Statut'].map((h) => (
+                    {['Espace', 'Offre', 'Site', 'Socle', 'Machines', 'Statut'].map((h) => (
                       <th key={h} className="type-micro px-3 py-2 text-left font-semibold text-g-500">
                         {h}
                       </th>
@@ -586,7 +848,7 @@ export default function Capacite() {
                         </td>
                         <td className="px-3 py-2.5">
                           {pls.length === 0 ? (
-                            <span className="text-[12px] text-g-500">Placement automatique</span>
+                            <span className="text-[12px] text-g-500">Socle par défaut</span>
                           ) : (
                             <span className="flex flex-wrap gap-1">
                               {pls.map((p) => {
@@ -597,7 +859,7 @@ export default function Capacite() {
                                     tone={b?.souverain ? 'ok' : 'warn'}
                                     size="sm"
                                   >
-                                    {b?.code ?? p.backendId} {pct(p.percent)}
+                                    {b?.code ?? p.backendId}
                                   </Badge>
                                 )
                               })}
@@ -955,45 +1217,6 @@ export default function Capacite() {
           </div>
         </div>
       )}
-
-      <ConfirmDialog
-        open={rebalance}
-        onClose={() => setRebalance(false)}
-        titre="Appliquer un rééquilibrage de placement"
-        ressource={espace?.code ?? ''}
-        libelleAction="Appliquer le rééquilibrage"
-        pertes={[
-          'Les nouvelles machines seront créées selon la nouvelle répartition, immédiatement',
-          'Les machines existantes seront déplacées progressivement — à chaud quand le socle le permet, sinon lors d’un redémarrage planifié',
-          'Le client verra le changement de socle sur chacune de ses machines, et l’opération apparaîtra dans son journal d’audit',
-        ]}
-        onConfirm={() => {
-          executer({
-            action: 'capacity.manage',
-            titre: 'Rééquilibrage appliqué',
-            detail: `Le placement de ${espace?.code} est mis à jour. Les migrations à chaud démarrent maintenant ; les autres sont planifiées dans la fenêtre de maintenance du client.`,
-            appel: () =>
-              requete('/admin/placements', {
-                methode: 'PUT',
-                corps: {
-                  placements: repartition.map((part) => ({
-                    // Le backend régénère les identifiants : on renvoie
-                    // l’existant quand il y en a un, sinon un provisoire.
-                    id:
-                      placementsEspace.find((p) => p.backendId === part.backendId)?.id ??
-                      `${espaceId}-${part.backendId}`,
-                    espaceId,
-                    backendId: part.backendId,
-                    percent: part.percent,
-                  })),
-                },
-              }),
-            job: { workflow: 'capacite.rebalance', cible: espace?.code ?? 'espace' },
-            effetFinal: () => appliquerRepartition(repartition),
-          })
-          setRebalance(false)
-        }}
-      />
     </div>
   )
 }

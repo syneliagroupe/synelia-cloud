@@ -6,8 +6,9 @@
  * « backend en sortie » avec une date cible de migration, et la vitrine
  * documente honnêtement la trajectoire.
  *
- * Arbitrage §12.2 retenu : le placement multi-backend transparent est
- * confirmé comme objectif produit — le `PlacementSlider` reste.
+ * Arbitrage §12.2 révisé le 2026-12-03 : un Espace vit sur un seul socle (un
+ * réseau privé ne chevauche pas deux hyperviseurs). Le placement est une ligne
+ * à 100 % par espace ; la répartition en pourcentage a disparu.
  */
 
 import { CAPACITES_SOCLE } from '../types'
@@ -118,6 +119,9 @@ export const BACKENDS: Backend[] = [
     usage: { vcpuPct: 49, ramPct: 54, stockagePct: 41 },
     capacite: { vcpu: 864, ramGo: 4608, stockageTo: 360 },
     souverain: true,
+    isolation: 'dure',
+    capacites: CAPACITES_OPENSTACK,
+    affectation: { mode: 'toutes' },
     saturation: { j30: 56, j60: 63, j90: 69 },
   },
   {
@@ -130,6 +134,18 @@ export const BACKENDS: Backend[] = [
     usage: { vcpuPct: 55, ramPct: 51, stockagePct: 48 },
     capacite: { vcpu: 480, ramGo: 2304, stockageTo: 180 },
     souverain: true,
+    isolation: 'applicative',
+    capacites: ['taille_libre', 'vm.instantane', 'vm.redimensionner'],
+    // Ni stockage de sauvegarde ni pont public : l'écran dit ce que cela coûte.
+    connexion: {
+      url: 'https://pve-par-01.interne.synelia.cloud:8006',
+      jetonId: 'portail@pve!synelia',
+      definiLe: '2026-07-02T09:00:00Z',
+      noeud: 'pve-par-01',
+      stockage: 'ceph-vm',
+      pont: 'vmbr1',
+    },
+    affectation: { mode: 'choisies', orgIds: ['org-dba'] },
     saturation: { j30: 62, j60: 70, j90: 77 },
   },
   {
@@ -155,6 +171,9 @@ export const BACKENDS: Backend[] = [
     usage: { vcpuPct: 44, ramPct: 48, stockagePct: 33 },
     capacite: { vcpu: 384, ramGo: 2048, stockageTo: 140 },
     souverain: true,
+    isolation: 'dure',
+    capacites: CAPACITES_OPENSTACK,
+    affectation: { mode: 'toutes' },
     saturation: { j30: 47, j60: 52, j90: 56 },
   },
   {
@@ -172,8 +191,7 @@ export const BACKENDS: Backend[] = [
 ]
 
 export const PLACEMENTS: Placement[] = [
-  { id: 'pl-1', espaceId: 'ec-dba-01', backendId: 'bk-cl-gra-01', percent: 70 },
-  { id: 'pl-2', espaceId: 'ec-dba-01', backendId: 'bk-os-gra-02', percent: 30 },
+  { id: 'pl-1', espaceId: 'ec-dba-01', backendId: 'bk-os-gra-02', percent: 100 },
   { id: 'pl-3', espaceId: 'ec-dba-02', backendId: 'bk-hv-rbx-01', percent: 100 },
   { id: 'pl-4', espaceId: 'ec-dba-03', backendId: 'bk-pve-par-01', percent: 100 },
 ]

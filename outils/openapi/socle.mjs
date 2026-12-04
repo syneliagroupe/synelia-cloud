@@ -108,6 +108,7 @@ export const CAPACITES_SOCLE = [
   'k8s',
   'lb',
   'ip_dediee',
+  'ip_a_chaud',
   'publication_ports',
   'volume_detache',
   'taille_libre',

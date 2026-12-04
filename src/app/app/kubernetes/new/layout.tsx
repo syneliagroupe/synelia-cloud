@@ -1,8 +1,10 @@
 import type { Metadata } from 'next'
+import { GardeCapacite } from '@/components/app/capacite'
 
 /**
  * Une page « use client » ne peut pas exporter `metadata`. Ce layout minimal
- * n'existe que pour nommer l'onglet du navigateur — il n'ajoute aucun rendu.
+ * nomme l'onglet du navigateur, et arrête l'assistant quand le socle de
+ * l'Espace courant ne propose pas Kubernetes.
  */
 export const metadata: Metadata = {
   title: 'Nouveau cluster Kubernetes',
@@ -10,5 +12,5 @@ export const metadata: Metadata = {
 }
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return children
+  return <GardeCapacite capacite="k8s">{children}</GardeCapacite>
 }

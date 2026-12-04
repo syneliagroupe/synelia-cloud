@@ -27,6 +27,8 @@ import type {
   VpnTunnel,
 } from '../types'
 
+// ec-dba-03 est l'espace Proxmox de la démonstration : deux machines, un disque
+// attaché, ni cluster, ni load balancer, ni IP publique.
 // Tout sauf le dimensionnement libre et la publication de ports : OpenStack vend des gabarits.
 const CAPACITES_OPENSTACK = CAPACITES_SOCLE.filter((c) => c !== 'taille_libre' && c !== 'publication_ports')
 
@@ -52,10 +54,10 @@ export const ESPACES: EspaceCloud[] = [
   },
   {
     id: 'ec-dba-02',
-    backendId: 'bk-pve-par-01',
-    backendType: 'proxmox',
-    isolation: 'applicative',
-    capacites: ['taille_libre', 'vm.instantane', 'vm.redimensionner'],
+    backendId: 'bk-hv-rbx-01',
+    backendType: 'hyperv',
+    isolation: 'dure',
+    capacites: CAPACITES_OPENSTACK,
     orgId: 'org-dba',
     code: 'EC-DBA-02',
     offerId: 'off-flex',
@@ -71,10 +73,10 @@ export const ESPACES: EspaceCloud[] = [
   },
   {
     id: 'ec-dba-03',
-    backendId: 'bk-hv-rbx-01',
-    backendType: 'hyperv',
-    isolation: 'dure',
-    capacites: CAPACITES_OPENSTACK,
+    backendId: 'bk-pve-par-01',
+    backendType: 'proxmox',
+    isolation: 'applicative',
+    capacites: ['taille_libre', 'vm.instantane', 'vm.redimensionner'],
     orgId: 'org-dba',
     code: 'EC-DBA-03',
     offerId: 'off-flex',
@@ -172,8 +174,8 @@ export const BACKENDS: Backend[] = [
 export const PLACEMENTS: Placement[] = [
   { id: 'pl-1', espaceId: 'ec-dba-01', backendId: 'bk-cl-gra-01', percent: 70 },
   { id: 'pl-2', espaceId: 'ec-dba-01', backendId: 'bk-os-gra-02', percent: 30 },
-  { id: 'pl-3', espaceId: 'ec-dba-02', backendId: 'bk-pve-par-01', percent: 100 },
-  { id: 'pl-4', espaceId: 'ec-dba-03', backendId: 'bk-hv-rbx-01', percent: 100 },
+  { id: 'pl-3', espaceId: 'ec-dba-02', backendId: 'bk-hv-rbx-01', percent: 100 },
+  { id: 'pl-4', espaceId: 'ec-dba-03', backendId: 'bk-pve-par-01', percent: 100 },
 ]
 
 export const VMS: VM[] = [
@@ -509,7 +511,7 @@ export const PUBLIC_IPS: PublicIP[] = [
   { id: 'ip-4', espaceId: 'ec-dba-01', adresse: '102.176.20.14', antiDdos: true },
   { id: 'ip-5', espaceId: 'ec-dba-01', adresse: '102.176.20.15', antiDdos: false },
   { id: 'ip-6', espaceId: 'ec-dba-02', adresse: '102.176.34.7', ptr: 'staging.dba.africa', antiDdos: false },
-  { id: 'ip-7', espaceId: 'ec-dba-03', adresse: '102.176.34.21', antiDdos: true },
+  { id: 'ip-7', espaceId: 'ec-dba-02', adresse: '102.176.34.21', antiDdos: true },
 ]
 
 export const SECURITY_GROUPS: SecurityGroup[] = [

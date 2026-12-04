@@ -685,6 +685,9 @@ const iaas = {
         'Proxmox : stockage PBS ou de sauvegarde où écrit vzdump. Absent, une sauvegarde reste un instantané sur le même disque.',
       ),
       pont: chaine(),
+      pontPublic: chaine(
+        'Proxmox : pont relié à l’uplink qui porte les plages publiques. Absent, le socle ne distribue aucune IP publique.',
+      ),
       pool: chaine(),
       verifierTls: booleen(),
     },
@@ -702,6 +705,9 @@ const iaas = {
         'Proxmox : stockage PBS ou de sauvegarde où écrit vzdump. Absent, une sauvegarde reste un instantané sur le même disque.',
       ),
       pont: chaine(),
+      pontPublic: chaine(
+        'Proxmox : pont relié à l’uplink qui porte les plages publiques. Absent, le socle ne distribue aucune IP publique.',
+      ),
       pool: chaine(),
       verifierTls: booleen(),
     },

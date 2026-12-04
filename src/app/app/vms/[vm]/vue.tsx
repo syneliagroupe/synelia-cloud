@@ -50,6 +50,7 @@ import { HealthBadge, QuotaBar, StatTile } from '@/components/composition/metric
 import { EmptyState } from '@/components/composition/states'
 import { EventList, GrilleSparkCharts } from '@/components/business/observabilite'
 import { useApp } from '@/components/app/contexte'
+import { useCapacite } from '@/components/app/capacite'
 import { useCollection, useEntite } from '@/components/app/atelier'
 import {
   ApiError,
@@ -230,6 +231,8 @@ export function VueVm({ id }: { id: string }) {
   const uniteVm = (metrique: string) => metriquesVm?.find((s) => s.metrique === metrique)?.unite
 
   const vm = parc.items.find((v) => v.id === id) ?? isolee
+  const consoleDistante = useCapacite('vm.console', vm?.espaceId)
+  const deplacement = useCapacite('vm.migrer', vm?.espaceId)
 
   // Chargement distant en cours (lien direct, liste pas encore là) : des
   // squelettes, pas un « supprimée » qui se contredirait une seconde après.
@@ -370,13 +373,15 @@ export function VueVm({ id }: { id: string }) {
         }
         actions={
           <>
-            <Button
-              iconBefore={<MonitorPlay size={14} />}
-              onClick={() => setConsole(true)}
-              disabled={vm.statut !== 'running'}
-            >
-              Console
-            </Button>
+            <GatedAction autorise={consoleDistante.presente} message={consoleDistante.raison}>
+              <Button
+                iconBefore={<MonitorPlay size={14} />}
+                onClick={() => setConsole(true)}
+                disabled={vm.statut !== 'running'}
+              >
+                Console
+              </Button>
+            </GatedAction>
             <BoutonAction
               libelle="Redémarrer"
               size="md"
@@ -462,6 +467,7 @@ export function VueVm({ id }: { id: string }) {
                     },
                     {
                       l: 'Migrer vers un autre hôte',
+                      indisponible: deplacement.presente ? undefined : deplacement.raison,
                       i: <MoveRight size={13} />,
                       action: 'vm.hardware.update',
                       faire: () =>
@@ -484,7 +490,11 @@ export function VueVm({ id }: { id: string }) {
                         }),
                     },
                   ].map((a) => (
-                    <GatedAction key={a.l} autorise={autorise(a.action)} message={refus(a.action)}>
+                    <GatedAction
+                      key={a.l}
+                      autorise={!a.indisponible && autorise(a.action)}
+                      message={a.indisponible ?? refus(a.action)}
+                    >
                       <button
                         type="button"
                         onClick={() => {

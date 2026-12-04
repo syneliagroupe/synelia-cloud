@@ -14,6 +14,7 @@ import { StatTile } from '@/components/composition/metrics'
 import { DataTable, type Colonne } from '@/components/composition/data-table'
 import { useApp, useEspace } from '@/components/app/contexte'
 import { useCollection } from '@/components/app/atelier'
+import { useCapacite } from '@/components/app/capacite'
 import { BoutonAction, BoutonFormulaire } from '@/components/app/actions'
 import { creerRessource, requete, supprimerRessource } from '@/lib/api/client'
 import { actionChangerEspace, phraseVideEspace } from '@/lib/infra-espace-vide'
@@ -34,6 +35,7 @@ const LIBELLE_CLASSE: Record<Volume['classe'], string> = {
 
 export default function Stockage() {
   const espace = useEspace()
+  const volumeDetache = useCapacite('volume_detache')
   const { autorise, refus } = useApp()
   const disques = useCollection<Volume>('volumes', VOLUMES)
   const parc = useCollection<VM>('vms', VMS)
@@ -170,61 +172,65 @@ export default function Stockage() {
             })}
           />
           {v.attachedTo ? (
-            <BoutonAction
-              libelle="Détacher"
-              variant="ghost"
-              operation={{
-                action: 'network.manage',
-                ton: 'warn',
-                titre: `${v.nom} détaché`,
-                detail: 'Le volume reste facturé tant qu’il existe.',
-                appel: () =>
-                  requete(`/volumes/${encodeURIComponent(v.id)}/attachement`, { methode: 'DELETE' }),
-                effet: () =>
-                  disques.modifier(v.id, {
-                    attachedTo: undefined,
-                    attachedLabel: undefined,
-                    montage: undefined,
-                  }),
-                effetFinal: () => disques.recharger(),
-              }}
-            />
-          ) : (
-            <BoutonFormulaire
-              libelle="Attacher"
-              variant="ghost"
-              action="network.manage"
-              titre={`Attacher ${v.nom}`}
-              champs={[
-                {
-                  id: 'machine',
-                  label: 'Machine de destination',
-                  type: 'select',
-                  options: machines.map((m) => ({ value: m.id, label: m.nom })),
-                },
-                { id: 'montage', label: 'Point de montage', placeholder: '/srv/data' },
-              ]}
-              valeursDepart={{ montage: '/srv/data' }}
-              libelleValider="Attacher"
-              operation={(f) => {
-                const cible = machines.find((m) => m.id === f.machine)
-                return {
-                  titre: `${v.nom} attaché à ${cible?.nom ?? ''}`,
+            <GatedAction autorise={volumeDetache.presente} message={volumeDetache.raison}>
+              <BoutonAction
+                libelle="Détacher"
+                variant="ghost"
+                operation={{
+                  action: 'network.manage',
+                  ton: 'warn',
+                  titre: `${v.nom} détaché`,
+                  detail: 'Le volume reste facturé tant qu’il existe.',
                   appel: () =>
-                    requete(`/volumes/${encodeURIComponent(v.id)}/attachement`, {
-                      methode: 'PUT',
-                      corps: { vmId: cible?.id, montage: String(f.montage) || undefined },
-                    }),
+                    requete(`/volumes/${encodeURIComponent(v.id)}/attachement`, { methode: 'DELETE' }),
                   effet: () =>
                     disques.modifier(v.id, {
-                      attachedTo: cible?.id,
-                      attachedLabel: cible?.nom,
-                      montage: String(f.montage) || undefined,
+                      attachedTo: undefined,
+                      attachedLabel: undefined,
+                      montage: undefined,
                     }),
                   effetFinal: () => disques.recharger(),
-                }
-              }}
-            />
+                }}
+              />
+            </GatedAction>
+          ) : (
+            <GatedAction autorise={volumeDetache.presente} message={volumeDetache.raison}>
+              <BoutonFormulaire
+                libelle="Attacher"
+                variant="ghost"
+                action="network.manage"
+                titre={`Attacher ${v.nom}`}
+                champs={[
+                  {
+                    id: 'machine',
+                    label: 'Machine de destination',
+                    type: 'select',
+                    options: machines.map((m) => ({ value: m.id, label: m.nom })),
+                  },
+                  { id: 'montage', label: 'Point de montage', placeholder: '/srv/data' },
+                ]}
+                valeursDepart={{ montage: '/srv/data' }}
+                libelleValider="Attacher"
+                operation={(f) => {
+                  const cible = machines.find((m) => m.id === f.machine)
+                  return {
+                    titre: `${v.nom} attaché à ${cible?.nom ?? ''}`,
+                    appel: () =>
+                      requete(`/volumes/${encodeURIComponent(v.id)}/attachement`, {
+                        methode: 'PUT',
+                        corps: { vmId: cible?.id, montage: String(f.montage) || undefined },
+                      }),
+                    effet: () =>
+                      disques.modifier(v.id, {
+                        attachedTo: cible?.id,
+                        attachedLabel: cible?.nom,
+                        montage: String(f.montage) || undefined,
+                      }),
+                    effetFinal: () => disques.recharger(),
+                  }
+                }}
+              />
+            </GatedAction>
           )}
           <BoutonAction
             libelle="Supprimer"
@@ -262,51 +268,53 @@ export default function Stockage() {
         titre="Volumes"
         sousTitre="Des disques attachables, extensibles à chaud, chiffrés au repos. Séparer les données du disque système permet de les déplacer, de les sauvegarder et de les étendre indépendamment."
         actions={
-          <BoutonFormulaire
-            libelle="Créer un volume"
-            size="md"
-            variant="primary"
-            icone={<Plus size={14} />}
-            action="network.manage"
-            titre="Créer un volume"
-            description="Un volume est un disque indépendant du système : il s’étend à chaud, se déplace d’une machine à l’autre et se sauvegarde séparément."
-            ouvert={creationOuverte}
-            onOuvertChange={setCreationOuverte}
-            champs={champsVolume}
-            valeursDepart={{ taille: 100, classe: 'ssd', chiffre: true }}
-            libelleValider="Créer le volume"
-            operation={(v) => ({
-              titre: `Volume ${v.nom} créé`,
-              detail: `${v.taille} Go · ${String(v.classe).toUpperCase()} · détaché`,
-              appel: () =>
-                creerRessource('/volumes', {
-                  espaceId: espace.id,
-                  nom: String(v.nom),
-                  tailleGo: Number(v.taille),
-                  classe: v.classe,
-                  chiffre: Boolean(v.chiffre),
-                }),
-              effet: () =>
-                disques.creer({
-                  id: disques.identifiant('vol'),
-                  espaceId: espace.id,
-                  nom: String(v.nom),
-                  tailleGo: Number(v.taille),
-                  classe: v.classe as Volume['classe'],
-                  chiffre: Boolean(v.chiffre),
-                  ephemere: false,
-                  iops:
-                    v.classe === 'nvme'
-                      ? 12000
-                      : v.classe === 'ssd'
-                        ? 6000
-                        : v.classe === 'hdd'
-                          ? 900
-                          : 120,
-                }),
-              effetFinal: () => disques.recharger(),
-            })}
-          />
+          <GatedAction autorise={volumeDetache.presente} message={volumeDetache.raison}>
+            <BoutonFormulaire
+              libelle="Créer un volume"
+              size="md"
+              variant="primary"
+              icone={<Plus size={14} />}
+              action="network.manage"
+              titre="Créer un volume"
+              description="Un volume est un disque indépendant du système : il s’étend à chaud, se déplace d’une machine à l’autre et se sauvegarde séparément."
+              ouvert={creationOuverte}
+              onOuvertChange={setCreationOuverte}
+              champs={champsVolume}
+              valeursDepart={{ taille: 100, classe: 'ssd', chiffre: true }}
+              libelleValider="Créer le volume"
+              operation={(v) => ({
+                titre: `Volume ${v.nom} créé`,
+                detail: `${v.taille} Go · ${String(v.classe).toUpperCase()} · détaché`,
+                appel: () =>
+                  creerRessource('/volumes', {
+                    espaceId: espace.id,
+                    nom: String(v.nom),
+                    tailleGo: Number(v.taille),
+                    classe: v.classe,
+                    chiffre: Boolean(v.chiffre),
+                  }),
+                effet: () =>
+                  disques.creer({
+                    id: disques.identifiant('vol'),
+                    espaceId: espace.id,
+                    nom: String(v.nom),
+                    tailleGo: Number(v.taille),
+                    classe: v.classe as Volume['classe'],
+                    chiffre: Boolean(v.chiffre),
+                    ephemere: false,
+                    iops:
+                      v.classe === 'nvme'
+                        ? 12000
+                        : v.classe === 'ssd'
+                          ? 6000
+                          : v.classe === 'hdd'
+                            ? 900
+                            : 120,
+                  }),
+                effetFinal: () => disques.recharger(),
+              })}
+            />
+          </GatedAction>
         }
       />
 

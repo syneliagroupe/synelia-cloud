@@ -13,6 +13,7 @@ import { HealthBadge, StatTile } from '@/components/composition/metrics'
 import { DataTable, type Colonne } from '@/components/composition/data-table'
 import { useApp, useEspace } from '@/components/app/contexte'
 import { useCollection } from '@/components/app/atelier'
+import { SectionNonProposee, useCapacite } from '@/components/app/capacite'
 import { actionChangerEspace, phraseVideEspace } from '@/lib/infra-espace-vide'
 
 export default function ListeClusters() {
@@ -21,6 +22,8 @@ export default function ListeClusters() {
   const grappes = useCollection<K8sCluster>('clusters', K8S_CLUSTERS)
   const clusters = grappes.items.filter((c) => c.espaceId === espace.id)
   const tous = grappes.items
+  const k8s = useCapacite('k8s')
+  if (!k8s.presente) return <SectionNonProposee capacite="k8s" />
 
   const colonnes: Array<Colonne<K8sCluster>> = [
     {

@@ -14,6 +14,7 @@ import { StatTile } from '@/components/composition/metrics'
 import { EmptyState, SkeletonTable } from '@/components/composition/states'
 import { useApp, useEspace } from '@/components/app/contexte'
 import { useCollection } from '@/components/app/atelier'
+import { useCapacite } from '@/components/app/capacite'
 import { BoutonAction, BoutonFormulaire, useOperation } from '@/components/app/actions'
 import {
   creerRessource,
@@ -47,6 +48,11 @@ const ONGLETS = [
 
 export default function Reseau() {
   const espace = useEspace()
+  const ipDediee = useCapacite('ip_dediee')
+  // Sans attachement à chaud, la configuration réseau ne s'applique qu'au démarrage.
+  const ipAChaud = useCapacite('ip_a_chaud')
+  const redemarrage = 'La machine redémarre pour appliquer le changement d’adresse : prévoyez une courte coupure.'
+  const vpn = useCapacite('vpn')
   const { autorise, refus } = useApp()
   const executer = useOperation()
   const [onglet, setOnglet] = useState('prives')
@@ -270,50 +276,52 @@ export default function Reseau() {
             <CardHeader
               titre="IP publiques"
               actions={
-                <BoutonFormulaire
-                  libelle="Commander une IP"
-                  variant="primary"
-                  icone={<Plus size={13} />}
-                  action="network.manage"
-                  titre="Commander une IP publique"
-                  description="Une IP publique est facturée 3 500 FCFA par mois, attachée ou non. La protection anti-DDoS est incluse sur demande."
-                  champs={[
-                    { id: 'ptr', label: 'Reverse DNS (PTR)', placeholder: 'mail.dba.africa' },
-                    { id: 'ddos', label: 'Protection anti-DDoS', type: 'switch', placeholder: 'Activée' },
-                  ]}
-                  valeursDepart={{ ddos: true }}
-                  libelleValider="Commander"
-                  operation={(v) => ({
-                    titre: 'IP publique attribuée',
-                    detail: 'Facturée au prorata du mois en cours.',
-                    appel: () =>
-                      creerRessource('/ips', {
-                        espaceId: espace.id,
-                        site: espace.site,
-                        antiDdos: Boolean(v.ddos),
-                        ...(String(v.ptr) ? { ptr: String(v.ptr) } : {}),
-                      }),
-                    job: {
-                      type: 'network.ip.order',
-                      label: `Attribution d’une IP publique · ${espace.code}`,
-                      etapes: ['Réserver l’adresse dans le pool', 'Annoncer la route', 'Configurer le PTR'],
-                      dureeEtapeMs: 900,
-                    },
-                    effetFinal: () => {
-                      if (estActif()) {
-                        lesIps.recharger()
-                        return
-                      }
-                      lesIps.creer({
-                        id: lesIps.identifiant('ip'),
-                        espaceId: espace.id,
-                        adresse: `102.176.20.${200 + ips.length}`,
-                        ptr: String(v.ptr) || undefined,
-                        antiDdos: Boolean(v.ddos),
-                      })
-                    },
-                  })}
-                />
+                <GatedAction autorise={ipDediee.presente} message={ipDediee.raison}>
+                  <BoutonFormulaire
+                    libelle="Commander une IP"
+                    variant="primary"
+                    icone={<Plus size={13} />}
+                    action="network.manage"
+                    titre="Commander une IP publique"
+                    description="Une IP publique est facturée 3 500 FCFA par mois, attachée ou non. La protection anti-DDoS est incluse sur demande."
+                    champs={[
+                      { id: 'ptr', label: 'Reverse DNS (PTR)', placeholder: 'mail.dba.africa' },
+                      { id: 'ddos', label: 'Protection anti-DDoS', type: 'switch', placeholder: 'Activée' },
+                    ]}
+                    valeursDepart={{ ddos: true }}
+                    libelleValider="Commander"
+                    operation={(v) => ({
+                      titre: 'IP publique attribuée',
+                      detail: 'Facturée au prorata du mois en cours.',
+                      appel: () =>
+                        creerRessource('/ips', {
+                          espaceId: espace.id,
+                          site: espace.site,
+                          antiDdos: Boolean(v.ddos),
+                          ...(String(v.ptr) ? { ptr: String(v.ptr) } : {}),
+                        }),
+                      job: {
+                        type: 'network.ip.order',
+                        label: `Attribution d’une IP publique · ${espace.code}`,
+                        etapes: ['Réserver l’adresse dans le pool', 'Annoncer la route', 'Configurer le PTR'],
+                        dureeEtapeMs: 900,
+                      },
+                      effetFinal: () => {
+                        if (estActif()) {
+                          lesIps.recharger()
+                          return
+                        }
+                        lesIps.creer({
+                          id: lesIps.identifiant('ip'),
+                          espaceId: espace.id,
+                          adresse: `102.176.20.${200 + ips.length}`,
+                          ptr: String(v.ptr) || undefined,
+                          antiDdos: Boolean(v.ddos),
+                        })
+                      },
+                    })}
+                  />
+                </GatedAction>
               }
             />
             {lesIps.chargement ? (
@@ -372,6 +380,11 @@ export default function Reseau() {
                             <BoutonAction
                               libelle="Détacher"
                               variant="ghost"
+                              confirmation={
+                                ipAChaud.presente
+                                  ? undefined
+                                  : { ressource: ip.adresse, titre: `Détacher ${ip.adresse}`, pertes: [redemarrage] }
+                              }
                             operation={{
                               action: 'network.manage',
                               ton: 'warn',
@@ -398,6 +411,7 @@ export default function Reseau() {
                               variant="ghost"
                               action="network.manage"
                               titre={`Attacher ${ip.adresse}`}
+                              description={ipAChaud.presente ? undefined : redemarrage}
                               champs={[
                                 {
                                   id: 'machine',
@@ -794,65 +808,67 @@ export default function Reseau() {
               titre="Tunnels site-à-site IPsec"
               sousTitre={estActif() ? "Bientôt disponible : le service IPsec n’est pas encore activé sur cette plateforme. En attendant, utilisez l’accès OpenVPN ci-dessous." : "Interconnexion entre vos sites physiques et votre Espace Cloud."}
               actions={
-                <BoutonFormulaire
-                  libelle="Nouveau tunnel"
-                  variant="primary"
-                  icone={<Plus size={13} />}
-                  action="network.manage"
-                  sansApi="Bientôt disponible : le service IPsec n’est pas encore activé. Utilisez l’accès OpenVPN."
-                  titre="Nouveau tunnel IPsec"
-                  description="Le tunnel relie votre site à la plage de l’espace. Les paramètres de chiffrement sont imposés : IKEv2, AES-256-GCM, PFS."
-                  champs={[
-                    { id: 'nom', label: 'Nom du tunnel', placeholder: 'siege-abidjan', obligatoire: true },
-                    { id: 'passerelle', label: 'Passerelle distante', placeholder: '41.207.x.x', obligatoire: true },
-                    { id: 'reseaux', label: 'Réseaux annoncés', placeholder: '192.168.10.0/24, 192.168.20.0/24' },
-                  ]}
-                  libelleValider="Créer le tunnel"
-                  operation={(v) => ({
-                    titre: `Tunnel ${v.nom} créé`,
-                    detail: 'La négociation démarre dès que la passerelle distante répond.',
-                    appel: () =>
-                      creerRessource('/vpn', {
-                        espaceId: espace.id,
-                        nom: String(v.nom),
-                        type: 'ipsec',
-                        passerelleDistante: String(v.passerelle),
-                        reseauxAnnonces: String(v.reseaux)
-                          .split(',')
-                          .map((r) => r.trim())
-                          .filter(Boolean),
-                      }),
-                    job: {
-                      type: 'network.vpn.create',
-                      label: `Tunnel IPsec · ${v.nom}`,
-                      etapes: ['Créer la politique IKEv2', 'Ouvrir le tunnel', 'Vérifier la phase 2'],
-                      dureeEtapeMs: 1100,
-                    },
-                    effet: () =>
-                      lesTunnels.creer({
-                        id: lesTunnels.identifiant('vpn'),
-                        espaceId: espace.id,
-                        nom: String(v.nom),
-                        type: 'ipsec',
-                        passerelleDistante: String(v.passerelle),
-                        reseauxAnnonces: String(v.reseaux)
-                          .split(',')
-                          .map((r) => r.trim())
-                          .filter(Boolean),
-                        statut: 'negociation',
-                      }),
-                    effetFinal: () => {
-                      if (estActif()) {
-                        lesTunnels.recharger()
-                        return
-                      }
-                      lesTunnels.modifier(
-                        lesTunnels.items.find((t) => t.nom === String(v.nom))?.id ?? '',
-                        { statut: 'up', derniereNegociation: MAINTENANT },
-                      )
-                    },
-                  })}
-                />
+                <GatedAction autorise={vpn.presente} message={vpn.raison}>
+                  <BoutonFormulaire
+                    libelle="Nouveau tunnel"
+                    variant="primary"
+                    icone={<Plus size={13} />}
+                    action="network.manage"
+                    sansApi="Bientôt disponible : le service IPsec n’est pas encore activé. Utilisez l’accès OpenVPN."
+                    titre="Nouveau tunnel IPsec"
+                    description="Le tunnel relie votre site à la plage de l’espace. Les paramètres de chiffrement sont imposés : IKEv2, AES-256-GCM, PFS."
+                    champs={[
+                      { id: 'nom', label: 'Nom du tunnel', placeholder: 'siege-abidjan', obligatoire: true },
+                      { id: 'passerelle', label: 'Passerelle distante', placeholder: '41.207.x.x', obligatoire: true },
+                      { id: 'reseaux', label: 'Réseaux annoncés', placeholder: '192.168.10.0/24, 192.168.20.0/24' },
+                    ]}
+                    libelleValider="Créer le tunnel"
+                    operation={(v) => ({
+                      titre: `Tunnel ${v.nom} créé`,
+                      detail: 'La négociation démarre dès que la passerelle distante répond.',
+                      appel: () =>
+                        creerRessource('/vpn', {
+                          espaceId: espace.id,
+                          nom: String(v.nom),
+                          type: 'ipsec',
+                          passerelleDistante: String(v.passerelle),
+                          reseauxAnnonces: String(v.reseaux)
+                            .split(',')
+                            .map((r) => r.trim())
+                            .filter(Boolean),
+                        }),
+                      job: {
+                        type: 'network.vpn.create',
+                        label: `Tunnel IPsec · ${v.nom}`,
+                        etapes: ['Créer la politique IKEv2', 'Ouvrir le tunnel', 'Vérifier la phase 2'],
+                        dureeEtapeMs: 1100,
+                      },
+                      effet: () =>
+                        lesTunnels.creer({
+                          id: lesTunnels.identifiant('vpn'),
+                          espaceId: espace.id,
+                          nom: String(v.nom),
+                          type: 'ipsec',
+                          passerelleDistante: String(v.passerelle),
+                          reseauxAnnonces: String(v.reseaux)
+                            .split(',')
+                            .map((r) => r.trim())
+                            .filter(Boolean),
+                          statut: 'negociation',
+                        }),
+                      effetFinal: () => {
+                        if (estActif()) {
+                          lesTunnels.recharger()
+                          return
+                        }
+                        lesTunnels.modifier(
+                          lesTunnels.items.find((t) => t.nom === String(v.nom))?.id ?? '',
+                          { statut: 'up', derniereNegociation: MAINTENANT },
+                        )
+                      },
+                    })}
+                  />
+                </GatedAction>
               }
             />
             {tunnels.filter((t) => t.type === 'ipsec').length === 0 ? (
@@ -930,64 +946,66 @@ export default function Reseau() {
               titre="Accès client SSL / OpenVPN"
               sousTitre="Profils nominatifs pour les postes de travail. Chaque profil est révocable individuellement."
               actions={
-                <BoutonFormulaire
-                  libelle="Générer un profil"
-                  variant="primary"
-                  icone={<Plus size={13} />}
-                  action="network.manage"
-                  titre="Générer un profil d’accès nomade"
-                  description="Un profil est nominatif : il porte un certificat client révocable individuellement. Il n’y a pas de profil partagé."
-                  sansApi={
-                    tunnels.some((t) => t.type === 'ssl')
-                      ? undefined
-                      : 'Aucun service OpenVPN n’est déployé dans cet Espace : un profil n’a rien à rejoindre.'
-                  }
-                  champs={[
-                    { id: 'nom', label: 'Nom du profil', placeholder: 'poste-portable-ak', obligatoire: true },
-                    { id: 'utilisateur', label: 'Utilisateur', placeholder: 'a.kone@dba.africa', obligatoire: true },
-                  ]}
-                  libelleValider="Générer"
-                  operation={(v) => ({
-                    titre: `Profil ${v.nom} généré`,
-                    toast: false,
-                    appel: async () => {
-                      const ssl = tunnels.find((t) => t.type === 'ssl')
-                      const tunnelId = ssl?.id ?? 'ssl'
-                      const r = await creerRessource<ProfilOvpnReponse>(
-                        `/vpn/${encodeURIComponent(tunnelId)}/profils`,
-                        { nom: String(v.nom), utilisateur: String(v.utilisateur) },
-                      )
-                      if (
-                        r &&
-                        typeof r === 'object' &&
-                        'configuration' in r &&
-                        typeof r.configuration === 'string'
-                      ) {
-                        telechargerTexte(
-                          `${r.nom}.ovpn`,
-                          r.configuration,
-                          'application/x-openvpn-profile',
+                <GatedAction autorise={vpn.presente} message={vpn.raison}>
+                  <BoutonFormulaire
+                    libelle="Générer un profil"
+                    variant="primary"
+                    icone={<Plus size={13} />}
+                    action="network.manage"
+                    titre="Générer un profil d’accès nomade"
+                    description="Un profil est nominatif : il porte un certificat client révocable individuellement. Il n’y a pas de profil partagé."
+                    sansApi={
+                      tunnels.some((t) => t.type === 'ssl')
+                        ? undefined
+                        : 'Aucun service OpenVPN n’est déployé dans cet Espace : un profil n’a rien à rejoindre.'
+                    }
+                    champs={[
+                      { id: 'nom', label: 'Nom du profil', placeholder: 'poste-portable-ak', obligatoire: true },
+                      { id: 'utilisateur', label: 'Utilisateur', placeholder: 'a.kone@dba.africa', obligatoire: true },
+                    ]}
+                    libelleValider="Générer"
+                    operation={(v) => ({
+                      titre: `Profil ${v.nom} généré`,
+                      toast: false,
+                      appel: async () => {
+                        const ssl = tunnels.find((t) => t.type === 'ssl')
+                        const tunnelId = ssl?.id ?? 'ssl'
+                        const r = await creerRessource<ProfilOvpnReponse>(
+                          `/vpn/${encodeURIComponent(tunnelId)}/profils`,
+                          { nom: String(v.nom), utilisateur: String(v.utilisateur) },
                         )
-                      }
-                      return r
-                    },
-                    effet: () =>
-                      lesTunnels.modifier(
-                        tunnels.find((t) => t.type === 'ssl')?.id ?? '',
-                        (t) => ({
-                          profils: [
-                            ...(t.profils ?? []),
-                            {
-                              nom: String(v.nom),
-                              utilisateur: String(v.utilisateur),
-                              cree: MAINTENANT,
-                            },
-                          ],
-                        }),
-                      ),
-                    effetFinal: () => lesTunnels.recharger(),
-                  })}
-                />
+                        if (
+                          r &&
+                          typeof r === 'object' &&
+                          'configuration' in r &&
+                          typeof r.configuration === 'string'
+                        ) {
+                          telechargerTexte(
+                            `${r.nom}.ovpn`,
+                            r.configuration,
+                            'application/x-openvpn-profile',
+                          )
+                        }
+                        return r
+                      },
+                      effet: () =>
+                        lesTunnels.modifier(
+                          tunnels.find((t) => t.type === 'ssl')?.id ?? '',
+                          (t) => ({
+                            profils: [
+                              ...(t.profils ?? []),
+                              {
+                                nom: String(v.nom),
+                                utilisateur: String(v.utilisateur),
+                                cree: MAINTENANT,
+                              },
+                            ],
+                          }),
+                        ),
+                      effetFinal: () => lesTunnels.recharger(),
+                    })}
+                  />
+                </GatedAction>
               }
             />
             {!lesTunnels.chargement && !tunnels.some((t) => t.type === 'ssl') && (

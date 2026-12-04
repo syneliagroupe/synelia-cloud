@@ -18,6 +18,7 @@ import { CostPreview, WizardShell } from '@/components/composition/flow'
 import { useApp, useEspace } from '@/components/app/contexte'
 import { useAtelier, useCollection } from '@/components/app/atelier'
 import { useOperation } from '@/components/app/actions'
+import { SectionNonProposee, useCapacite } from '@/components/app/capacite'
 import { creerRessource, estActif } from '@/lib/api/client'
 import { PRIX } from '@/lib/tarifs'
 import { actionChangerEspace, phraseVideEspace } from '@/lib/infra-espace-vide'
@@ -29,6 +30,8 @@ export default function LoadBalancers() {
   const collection = useCollection<LoadBalancer>('load-balancers', LOAD_BALANCERS)
   const lbs = collection.items.filter((l) => l.espaceId === espace.id)
 
+  const lb = useCapacite('lb')
+  if (!lb.presente) return <SectionNonProposee capacite="lb" />
   if (assistant) return <AssistantLb onFermer={() => setAssistant(false)} />
 
   const colonnes: Array<Colonne<LoadBalancer>> = [

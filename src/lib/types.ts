@@ -155,6 +155,7 @@ export const CAPACITES_SOCLE = [
   'k8s',
   'lb',
   'ip_dediee',
+  'ip_a_chaud',
   'publication_ports',
   'volume_detache',
   'taille_libre',
@@ -173,6 +174,7 @@ export const CAPACITE_LIBELLE: Record<CapaciteSocle, string> = {
   k8s: 'Kubernetes managé',
   lb: 'Load balancers',
   ip_dediee: 'Adresses IP publiques dédiées',
+  ip_a_chaud: 'Attachement d’une IP publique sans redémarrage',
   publication_ports: 'Publication de ports',
   volume_detache: 'Volumes indépendants d’une machine',
   taille_libre: 'Dimensionnement libre des machines',
@@ -226,6 +228,8 @@ export interface Backend {
     /** Proxmox : où vzdump écrit. Absent, la sauvegarde ne quitte pas l'hôte — la règle 3-2-1 n'est pas tenue. */
     stockageSauvegarde?: string
     pont?: string
+    /** Proxmox : pont relié à l'uplink des plages publiques. Absent, le socle ne distribue aucune IP publique. */
+    pontPublic?: string
     pool?: string
     verifierTls?: boolean
   }

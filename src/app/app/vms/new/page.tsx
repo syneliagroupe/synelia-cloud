@@ -44,6 +44,7 @@ import {
 import { EmptyState } from "@/components/composition/states";
 import { CostPreview, WizardShell } from "@/components/composition/flow";
 import { useApp, useEspace } from "@/components/app/contexte";
+import { useCapacite } from "@/components/app/capacite";
 import { useAtelier, useCollection } from "@/components/app/atelier";
 import { useOperation } from "@/components/app/actions";
 import { creerRessource, estActif, requete } from "@/lib/api/client";
@@ -324,6 +325,17 @@ export default function NouvellesVms() {
   // planter sur `espace.usage`.
   const espace =
     espaces.items.find((e) => e.id === espaceId) ?? espaces.items[0];
+  const ipDediee = useCapacite("ip_dediee", espaceId);
+  const lbPropose = useCapacite("lb", espaceId);
+  // Un socle sans gabarits n'a que le dimensionnement libre à offrir. En mode
+  // API la création envoie encore un gabarit : ce chemin reste à brancher.
+  const tailleLibre =
+    !estActif() && !!espace?.capacites?.includes("taille_libre");
+  useEffect(() => {
+    if (tailleLibre) setPersonnalise(true);
+    if (!ipDediee.presente) setIpPublique(false);
+    if (!lbPropose.presente) setLb("");
+  }, [tailleLibre, ipDediee.presente, lbPropose.presente]);
 
   // Périmètre de l'étape Réseau : les quatre collections filtrées à l'espace
   // choisi, sur le même motif que `/app/reseau` (`n.espaceId === espace.id`).
@@ -844,7 +856,7 @@ export default function NouvellesVms() {
                 </Field>
               </div>
 
-              {!estActif() && (
+              {!estActif() && !tailleLibre && (
                 <Switch
                   checked={personnalise}
                   onChange={setPersonnalise}
@@ -1118,10 +1130,12 @@ export default function NouvellesVms() {
               <Switch
                 checked={ipPublique}
                 onChange={setIpPublique}
-                disabled={estActif()}
+                disabled={estActif() || !ipDediee.presente}
                 label="Attribuer une IP publique à chaque machine"
                 description={
-                  estActif()
+                  !ipDediee.presente
+                    ? ipDediee.raison
+                    : estActif()
                     ? `Pas pris en charge par la création groupée aujourd’hui — réservez puis attachez une IP par machine depuis Réseau & IP après la création. ${ipsDisponibles} IP déjà réservées dans ${espace.code} attendent d’être attachées.`
                     : `${money(PRIX.ipPubliqueMois)} par IP et par mois. ${ipsDisponibles} IP déjà réservées sont disponibles et seront utilisées en priorité.`
                 }
@@ -1146,11 +1160,14 @@ export default function NouvellesVms() {
                   </p>
                 )}
               </Field>
-              <Field label="Rattacher à un load balancer" hint="facultatif">
+              <Field
+                label="Rattacher à un load balancer"
+                hint={lbPropose.presente ? "facultatif" : lbPropose.raison}
+              >
                 <Select
                   value={lb}
                   onChange={(e) => setLb(e.target.value)}
-                  disabled={estActif() && lbEspace.length > 0}
+                  disabled={!lbPropose.presente || (estActif() && lbEspace.length > 0)}
                 >
                   <option value="">Aucun</option>
                   {lbEspace.map((l) => (

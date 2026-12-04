@@ -103,6 +103,13 @@ export function AppProvider({
   const [pret, setPret] = useState(!api)
   const [maintenant, setMaintenant] = useState(MAINTENANT)
 
+  // `?espace=<id>` ouvre une page dans un Espace précis : lien partageable, et
+  // seul moyen pour l'audit du rendu de voir un Espace autre que le premier.
+  useEffect(() => {
+    const voulu = new URLSearchParams(window.location.search).get('espace')
+    if (voulu) setEspaceIdBrut(voulu)
+  }, [])
+
   // Bascule sur l'heure réelle une fois montée, en mode API seulement — le
   // rendu serveur et la première passe cliente restent tous deux sur
   // `MAINTENANT` (déterminisme d'hydratation), l'effet ne joue qu'après.

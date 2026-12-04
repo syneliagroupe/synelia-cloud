@@ -162,7 +162,7 @@ export default async function Souverainete() {
             <Callout ton="warn" className="mt-5" titre="Ce que cela implique pour vous, concrètement">
               Si la souveraineté logicielle est une exigence contractuelle de votre côté, souscrivez
               l’offre <span className="font-semibold">Cloud Souverain</span> : elle garantit
-              contractuellement un placement exclusif sur OpenStack, Proxmox VE ou Apache CloudStack,
+              contractuellement un placement exclusif sur OpenStack ou Proxmox VE,
               et l’attestation que nous générons le mentionne explicitement. Si vous arrivez avec un
               parc VMware existant, l’offre{' '}
               <span className="font-semibold">Cloud Hybride</span> absorbe cette capacité et

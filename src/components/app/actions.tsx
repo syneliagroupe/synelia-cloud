@@ -260,6 +260,8 @@ export function BoutonAction({
   className,
   desactive,
   nomAccessible,
+  'aria-disabled': inerte,
+  tabIndex,
 }: {
   operation: SpecOperation
   libelle: ReactNode
@@ -272,6 +274,12 @@ export function BoutonAction({
   desactive?: boolean
   /** Obligatoire quand `libelle` n'est qu'une icône : sinon le bouton est muet. */
   nomAccessible?: string
+  /**
+   * Posés par un `GatedAction` englobant (fonction absente du socle, par exemple) : sans les
+   * transmettre au bouton, il restait atteignable au clavier et rien ne le disait désactivé.
+   */
+  'aria-disabled'?: boolean
+  tabIndex?: number
 }) {
   const { autorise, refus } = useApp()
   const executer = useOperation()
@@ -292,8 +300,10 @@ export function BoutonAction({
           className={className}
           disabled={desactive || bloqueApi}
           aria-label={nomAccessible}
+          aria-disabled={inerte}
+          tabIndex={tabIndex}
           title={bloqueApi ? operation.sansApi : nomAccessible}
-          onClick={() => (confirmation ? setOuvert(true) : executer(operation))}
+          onClick={() => (inerte ? undefined : confirmation ? setOuvert(true) : executer(operation))}
         >
           {libelle}
         </Button>
@@ -671,6 +681,8 @@ export function BoutonFormulaire({
   ouvert: ouvertControle,
   onOuvertChange,
   sansApi,
+  'aria-disabled': inerte,
+  tabIndex,
 }: {
   libelle: ReactNode
   titre: string
@@ -701,6 +713,9 @@ export function BoutonFormulaire({
    */
   ouvert?: boolean
   onOuvertChange?: (v: boolean) => void
+  /** Voir `BoutonAction` : transmis par un `GatedAction` englobant. */
+  'aria-disabled'?: boolean
+  tabIndex?: number
 }) {
   const { autorise, refus } = useApp()
   const executer = useOperation()
@@ -744,8 +759,11 @@ export function BoutonFormulaire({
           fullWidth={fullWidth}
           className={className}
           disabled={bloqueApi}
+          aria-disabled={inerte}
+          tabIndex={tabIndex}
           title={bloqueApi ? sansApi : undefined}
           onClick={() => {
+            if (inerte) return
             setErreurs({})
             setOuvert(true)
           }}

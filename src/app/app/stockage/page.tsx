@@ -399,7 +399,10 @@ export default function Stockage() {
             espace.code,
             'Un volume est un disque indépendant du système : extensible à chaud, déplaçable et sauvegardable séparément.',
           ),
-          action: { libelle: 'Créer un volume', onClick: () => setCreationOuverte(true) },
+          // Le bouton d'en-tête porte déjà l'action, désactivée avec sa raison quand le socle ne la propose pas.
+          action: volumeDetache.presente
+            ? { libelle: 'Créer un volume', onClick: () => setCreationOuverte(true) }
+            : undefined,
           actionSecondaire: actionChangerEspace,
         }}
       />

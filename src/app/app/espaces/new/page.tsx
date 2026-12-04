@@ -112,6 +112,9 @@ export default function NouvelEspace() {
       requete<SocleDisponible[]>("/catalogue/socles").then(setSocles, () => {});
   }, []);
   const [socleId, setSocleId] = useState("");
+  // En mode API seul Abidjan est proposé d'office : un socle ouvert ailleurs
+  // amène son site avec lui, sinon il ne pourrait jamais être choisi.
+  const sites = [...new Set([...SITES, ...socles.map((s) => s.site)])];
   const soclesDuSite = socles.filter((s) => s.site === site);
   const socle =
     soclesDuSite.find((s) => s.id === socleId) ??
@@ -236,7 +239,7 @@ export default function NouvelEspace() {
               {socle && <Petit cle="Socle" valeur={BACKEND_LABEL[socle.type]} />}
               <Petit cle="Plage réseau" valeur={cidr} mono />
               <Petit cle="vCPU · Mémoire" valeur={offre.specs} />
-              {SITES.length > 1 && <Petit cle="PRA inter-site" valeur={pra ? "Activé" : "Non"} />}
+              {sites.length > 1 && <Petit cle="PRA inter-site" valeur={pra ? "Activé" : "Non"} />}
             </dl>
           </Card>
           <CostPreview lignes={lignes} periodicite={periodicite} />
@@ -426,7 +429,7 @@ export default function NouvelEspace() {
       {etape === 2 && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {SITES.map((s) => (
+            {sites.map((s) => (
               <button
                 key={s}
                 type="button"
@@ -444,13 +447,13 @@ export default function NouvelEspace() {
                 </span>
                 <p className="mt-2.5 text-[13px] leading-relaxed text-g-700">
                   {s === "ABJ"
-                    ? SITES.length > 1
+                    ? sites.length > 1
                       ? "Site principal, 640 m² de salle blanche, 1,2 MW installés, quatre opérateurs. Capacité la plus importante et connectivité la plus dense. Recommandé pour la production."
                       : "Site principal, à Cocody. Double alimentation et redondance 2N. Recommandé pour la production."
                     : "Parc technologique VITIB en zone franche, 420 m², 800 kW installés. Site de repli PRA et destination des sauvegardes immuables. Recommandé pour séparer physiquement une charge de votre production."}
                 </p>
                 <dl className="mt-3 space-y-1.5 border-t border-g-100 pt-3">
-                  {SITES.length > 1 && <Petit cle="Latence indicative" valeur={LATENCE[s]} />}
+                  {sites.length > 1 && <Petit cle="Latence indicative" valeur={LATENCE[s]} />}
                   <Petit cle="Résidence des données" valeur="Côte d’Ivoire" />
                 </dl>
               </button>
@@ -603,7 +606,7 @@ export default function NouvelEspace() {
               {peering && (
                 <Callout ton="info" titre="Routage inter-espaces">
                   Le trafic entre les deux plages sera routé sans passer par
-                  Internet. {SITES.length > 1 && "Le trafic inter-site (Abidjan ↔ Grand-Bassam) n’est pas facturé."}
+                  Internet. {sites.length > 1 && "Le trafic inter-site (Abidjan ↔ Grand-Bassam) n’est pas facturé."}
                 </Callout>
               )}
             </div>
@@ -654,7 +657,7 @@ export default function NouvelEspace() {
                 label="Supervision incluse"
                 description="Sondes posées automatiquement à la création de chaque ressource, avec remontée dans l’écran Supervision et dans Centreon. Incluse dans l’offre."
               />
-              {SITES.length > 1 && (
+              {sites.length > 1 && (
               <Switch
                 checked={pra}
                 onChange={setPra}
@@ -724,7 +727,7 @@ export default function NouvelEspace() {
                   cle: "Supervision",
                   valeur: supervision ? "Incluse" : "Désactivée",
                 },
-                ...(SITES.length > 1
+                ...(sites.length > 1
                   ? [{ cle: "PRA inter-site", valeur: pra ? "Activé" : "Non souscrit" }]
                   : []),
                 { cle: "SLA", valeur: offre.sla ? slaLibelle(offre.sla) : "—" },

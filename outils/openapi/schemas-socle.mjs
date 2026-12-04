@@ -1187,6 +1187,7 @@ const iaas = {
       ephemere: booleen(),
       iops: entier(),
       montage: chaine(),
+      statut: liste(['creation', 'disponible', 'erreur'], 'Absent : disponible.'),
     },
     ['id', 'espaceId', 'nom', 'tailleGo', 'classe', 'chiffre', 'ephemere', 'iops'],
   ),

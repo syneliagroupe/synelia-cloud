@@ -36,6 +36,11 @@ test('un projet créé sur l’hôte Docker partagé porte la cible choisie', as
       { timeout: 30_000 },
     )
     .toBe('vm_partagee')
+
+  // La fiche du projet dit où il tourne.
+  const { donnees } = await api.get<{ donnees: Array<{ id: string; nom: string }> }>('/projets?parPage=200')
+  await page.goto(`/app/applications/projets/${donnees.find((p) => p.nom === nom)!.id}`)
+  await expect(page.getByText('Hôte Docker partagé')).toBeVisible({ timeout: 15_000 })
 })
 
 test.afterAll(async ({ api, prefixe }) => {

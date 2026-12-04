@@ -45,7 +45,7 @@ function detailLectureK8s(noeuds: NoeudMetriqueK8s[] | null, statutCluster: stri
   if (noeuds === null) return 'Lecture en cours…'
   if (noeuds.length === 0) {
     return statutCluster === 'running'
-      ? 'Aucune VM Nova identifiée pour ce cluster pour le moment'
+      ? 'Aucune machine identifiée pour ce cluster pour le moment'
       : 'Cluster non actif — rien à lire côté hyperviseur'
   }
   return 'Lecture hyperviseur indisponible pour le moment'
@@ -307,7 +307,7 @@ users:
                 detail={
                   lectureK8s('cpu') === undefined
                     ? detailLectureK8s(noeudsK8s, cluster.statut)
-                    : 'Moyenne des VM Nova actives du cluster'
+                    : 'Moyenne des machines actives du cluster'
                 }
               />
               <StatTile
@@ -317,7 +317,7 @@ users:
                 detail={
                   lectureK8s('ram') === undefined
                     ? detailLectureK8s(noeudsK8s, cluster.statut)
-                    : 'Moyenne des VM Nova actives du cluster'
+                    : 'Moyenne des machines actives du cluster'
                 }
               />
               <StatTile
@@ -331,7 +331,7 @@ users:
                 detail={
                   lectureK8s('reseau_entrant') === undefined
                     ? detailLectureK8s(noeudsK8s, cluster.statut)
-                    : 'Somme des VM Nova actives du cluster'
+                    : 'Somme des machines actives du cluster'
                 }
                 ton="violet"
               />
@@ -394,7 +394,7 @@ users:
               <CardHeader titre="Historique des métriques" />
               <p className="rounded-[8px] border border-dashed border-g-300 bg-g-050 px-3.5 py-4 text-center text-[12.5px] text-g-500">
                 Démonstration — le CPU, la mémoire et le réseau ci-dessus sont une lecture réelle
-                de l’hyperviseur (diagnostics Nova/libvirt des VM du cluster), mais instantanée :
+                de l’hyperviseur, mais instantanée :
                 rien ne persiste de série dans le temps côté backend, donc pas de courbe 24 h à
                 afficher ici. Pods en exécution et latence de l’API restent indisponibles : aucune
                 intégration metrics-server ni API Kubernetes ne les remonte aujourd’hui.
@@ -420,7 +420,7 @@ users:
           {api && (
             <Card>
               <CardHeader
-                titre="VM Nova réelles du cluster"
+                titre="Machines du cluster"
                 sousTitre="Masters et workers du cluster — CPU/Mémoire lus en direct sur l’hyperviseur, pas de correspondance garantie avec les pools ci-dessous (Kubernetes ne distingue pas les masters des pools de workers dans ce contrat)."
               />
               {noeudsK8s === null ? (
@@ -434,7 +434,7 @@ users:
                   <table className="w-full min-w-max border-collapse">
                     <thead>
                       <tr className="border-b border-g-300 bg-g-050">
-                        {['VM Nova', 'vCPU', 'CPU', 'Mémoire', 'État'].map((h) => (
+                        {['Machine', 'vCPU', 'CPU', 'Mémoire', 'État'].map((h) => (
                           <th key={h} className="type-micro px-3 py-2 text-left text-g-500">
                             {h}
                           </th>
@@ -537,7 +537,7 @@ users:
                           </td>
                           <td className="px-3 py-2.5">
                             {api ? (
-                              <span className="text-[12px] text-g-500">Voir « VM Nova réelles »</span>
+                              <span className="text-[12px] text-g-500">Voir « Machines du cluster »</span>
                             ) : (
                               <Badge tone="ok" dot size="sm">
                                 Ready

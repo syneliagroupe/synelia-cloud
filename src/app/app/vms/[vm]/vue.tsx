@@ -714,7 +714,7 @@ export function VueVm({ id }: { id: string }) {
               <CardHeader titre="Historique des métriques" />
               <p className="rounded-[8px] border border-dashed border-g-300 bg-g-050 px-3.5 py-4 text-center text-[12.5px] text-g-500">
                 Le CPU, la mémoire et le réseau des tuiles ci-dessus sont une
-                lecture réelle de l’hyperviseur (diagnostics Nova/libvirt), mais instantanée :
+                lecture réelle de l’hyperviseur, mais instantanée :
                 rien ne persiste de série dans le temps côté backend, donc pas de courbe 24 h à
                 afficher ici. L’occupation disque reste indisponible : les diagnostics donnent
                 des E/S, jamais l’espace occupé.

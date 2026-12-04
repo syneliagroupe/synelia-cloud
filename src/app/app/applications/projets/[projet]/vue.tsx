@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Blocks, Plus, Rocket } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { dateCourte, MAINTENANT, money, relatif } from '@/lib/format'
-import type { EspaceCloud, MoteurBase, Projet, ServiceProjet } from '@/lib/types'
+import { CIBLE_PROJET_LIBELLE, type EspaceCloud, type MoteurBase, type Projet, type ServiceProjet } from '@/lib/types'
 import {
   MOTEURS_DISPONIBLES,
   MOTEUR_LABEL,
@@ -86,6 +86,7 @@ export function VueProjet({ id }: { id: string }) {
               {synthese.services} service{synthese.services > 1 ? 's' : ''}
             </Badge>
             <Badge tone="violet">{money(synthese.coutMensuel)}/mois</Badge>
+            {projet.cible && <Badge tone="neutral">{CIBLE_PROJET_LIBELLE[projet.cible]}</Badge>}
             <Badge tone="neutral">
               Espace <span className="font-mono">{lesEspaces.items.find((e) => e.id === projet.espaceId)?.code ?? projet.espaceId}</span>
             </Badge>

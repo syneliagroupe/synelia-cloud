@@ -215,7 +215,8 @@ propose « Réinitialiser la démonstration » dès qu'une collection a bougé.
 `estActif()` (`src/lib/api/client.ts`) dit si la construction porte
 `NEXT_PUBLIC_API_URL`. Le registre `collections.ts` fait la loi : une nouvelle
 collection n'existe côté API que si elle y a une entrée (ou un des quatre
-motifs à suffixe — `snapshots-`, `services-`, `variables-`, `elevations-`) ;
+motifs à suffixe — `snapshots-`, `services-`, `variables-`, `elevations-`,
+`plages-ip-`…, voir `endpointDe()`) ;
 sans entrée, l'écran garde la graine, même en mode API.
 
 `useCollection(nom, graine)` charge `GET {endpoint}?parPage=200` dans un effet

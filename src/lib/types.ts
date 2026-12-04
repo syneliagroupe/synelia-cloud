@@ -750,6 +750,12 @@ export interface ZoneApplicative {
 
 export type CibleProjet = 'vm' | 'k8s' | 'vm_partagee'
 
+export const CIBLE_PROJET_LIBELLE: Record<CibleProjet, string> = {
+  k8s: 'Kubernetes partagé',
+  vm_partagee: 'Hôte Docker partagé',
+  vm: 'Machine Docker dédiée',
+}
+
 export interface DomaineApplicatif {
   id: string
   hote: string

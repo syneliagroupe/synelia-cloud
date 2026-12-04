@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { MAINTENANT, TVA_PCT } from "@/lib/format";
 import { ESPACES, K8S_CLUSTERS, PROJETS, ZONE_APPLICATIVE } from "@/lib/mock";
 import {
+  CIBLE_PROJET_LIBELLE,
   SITE_LABEL,
   type EspaceCloud,
   type CibleProjet,
@@ -43,22 +44,19 @@ import {
 import { PRIX, prixControlPlane, prixMachine } from "@/lib/tarifs";
 
 /** Où tournent les services du projet. Fixé à la création. */
-const CIBLES: Array<{ id: CibleProjet; titre: string; phrase: string }> = [
+const CIBLES: Array<{ id: CibleProjet; phrase: string }> = [
   {
     id: "k8s",
-    titre: "Kubernetes partagé",
     phrase:
       "Un espace isolé (namespace) sur le cluster applicatif de la plateforme. Mise à l’échelle et redémarrage automatiques.",
   },
   {
     id: "vm_partagee",
-    titre: "Hôte Docker partagé",
     phrase:
       "Vos conteneurs Docker Compose sur l’hôte Docker de la plateforme, dans un réseau propre au projet. Le moins cher ; le noyau est partagé avec d’autres clients.",
   },
   {
     id: "vm",
-    titre: "Machine Docker dédiée",
     phrase:
       "Une machine virtuelle créée pour ce projet seul, ses services en conteneurs Docker Compose. Isolation complète, facturée comme une machine.",
   },
@@ -152,7 +150,7 @@ export default function NouveauProjet() {
         () => {},
       );
   }, []);
-  const cibleChoisie = CIBLES.find((c) => c.id === cible)!;
+  const cibleChoisie = { titre: CIBLE_PROJET_LIBELLE[cible] };
 
   const espace =
     espacesCol.items.find((e) => e.id === espaceId) ?? espaceCourant;
@@ -513,7 +511,7 @@ export default function NouveauProjet() {
                         cible === c.id ? "border-p-700" : "border-g-300 enabled:hover:border-p-400",
                       )}
                     >
-                      <span className="type-h3 block">{c.titre}</span>
+                      <span className="type-h3 block">{CIBLE_PROJET_LIBELLE[c.id]}</span>
                       <span className="mt-1.5 block text-[12.5px] leading-relaxed text-g-700">
                         {absente
                           ? "Non proposé sur cette plateforme pour l’instant."

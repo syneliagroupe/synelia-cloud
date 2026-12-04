@@ -77,7 +77,7 @@ export const ESPACES: EspaceCloud[] = [
     backendId: 'bk-pve-par-01',
     backendType: 'proxmox',
     isolation: 'applicative',
-    capacites: ['taille_libre', 'vm.instantane', 'vm.redimensionner'],
+    capacites: ['k8s', 'taille_libre', 'vm.instantane', 'vm.redimensionner'],
     orgId: 'org-dba',
     code: 'EC-DBA-03',
     offerId: 'off-flex',
@@ -135,7 +135,7 @@ export const BACKENDS: Backend[] = [
     capacite: { vcpu: 480, ramGo: 2304, stockageTo: 180 },
     souverain: true,
     isolation: 'applicative',
-    capacites: ['taille_libre', 'vm.instantane', 'vm.redimensionner'],
+    capacites: ['k8s', 'taille_libre', 'vm.instantane', 'vm.redimensionner'],
     // Ni stockage de sauvegarde ni pont public : l'écran dit ce que cela coûte.
     connexion: {
       url: 'https://pve-par-01.interne.synelia.cloud:8006',

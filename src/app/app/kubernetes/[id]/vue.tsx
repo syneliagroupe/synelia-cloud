@@ -421,7 +421,7 @@ users:
             <Card>
               <CardHeader
                 titre="VM Nova réelles du cluster"
-                sousTitre="Masters et workers retrouvés via la stack Heat du cluster Magnum — CPU/Mémoire lus en direct sur l’hyperviseur (diagnostics Nova/libvirt), pas de correspondance garantie avec les pools ci-dessous (Kubernetes ne distingue pas les masters des pools de workers dans ce contrat)."
+                sousTitre="Masters et workers du cluster — CPU/Mémoire lus en direct sur l’hyperviseur, pas de correspondance garantie avec les pools ci-dessous (Kubernetes ne distingue pas les masters des pools de workers dans ce contrat)."
               />
               {noeudsK8s === null ? (
                 <p className="text-[12.5px] text-g-500">Lecture en cours…</p>

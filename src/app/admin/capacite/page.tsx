@@ -538,7 +538,7 @@ export default function Capacite() {
                               )}
                               {b.type === 'proxmox' && !b.connexion.pontPublic && (
                                 <span className="mt-0.5 block max-w-[280px] whitespace-normal text-[11px] text-g-500">
-                                  Sans pont public, ce socle ne distribue aucune IP publique.
+                                  Sans pont public, ce socle ne propose ni IP publique ni VPN.
                                 </span>
                               )}
                             </>

@@ -376,7 +376,12 @@ export default function Reseau() {
                       </td>
                       <td className="px-3 py-2.5">
                         <span className="flex flex-wrap gap-1.5">
-                          {ip.attachedTo ? (
+                          {tunnels.some((t) => t.id === ip.attachedTo) ? (
+                            // L'adresse d'une passerelle VPN vit et meurt avec son tunnel.
+                            <GatedAction autorise={false} message="Cette adresse porte la passerelle VPN : elle est rendue quand le tunnel est supprimé.">
+                              <Button variant="ghost" size="sm">Détacher</Button>
+                            </GatedAction>
+                          ) : ip.attachedTo ? (
                             <BoutonAction
                               libelle="Détacher"
                               variant="ghost"

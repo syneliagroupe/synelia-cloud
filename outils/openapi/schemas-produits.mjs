@@ -227,8 +227,8 @@ const projets = {
         'Le load balancer L7 dédié provisionné avec le projet, quand il y en a un — la porte d’entrée de ses services.',
       ),
       cible: liste(
-        ['vm', 'k8s'],
-        'Cible de calcul du projet : `k8s` (namespace sur le cluster PaaS partagé, par défaut) ou `vm` (une VM Nova dédiée, ses services en conteneurs Docker Compose). Fixée à la création.',
+        ['vm', 'k8s', 'vm_partagee'],
+        'Cible de calcul du projet : `k8s` (namespace sur le cluster PaaS partagé, par défaut), `vm` (une VM Docker dédiée, ses services en conteneurs Docker Compose) ou `vm_partagee` : conteneurs Docker Compose sur l’hôte Docker partagé de la plateforme (réseau Docker propre au projet) ; moins cher, noyau partagé. Fixée à la création.',
         { default: 'k8s' },
       ),
       variables: tableau(
@@ -259,7 +259,7 @@ const projets = {
       // ici — une création minimale sans étiquette ni cluster explicite reste valide.
       etiquettes: tableau(chaine(), 'Ventilation de la dépense et recherche.'),
       clusterId: chaine('Cluster Kubernetes à rattacher, existant ou en cours de provisioning.'),
-      cible: liste(['vm', 'k8s'], 'Par défaut `k8s`. Ignoré en modification (non modifiable après création).'),
+      cible: liste(['vm', 'k8s', 'vm_partagee'], 'Par défaut `k8s`. Ignoré en modification (non modifiable après création).'),
     },
     ['nom', 'espaceId'],
   ),

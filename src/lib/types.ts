@@ -644,7 +644,7 @@ export interface Projet {
    * Cible de calcul, fixée à la création (`k8s` par défaut) : servie par le
    * backend, pas encore affichée côté maquette.
    */
-  cible?: 'vm' | 'k8s'
+  cible?: 'vm' | 'k8s' | 'vm_partagee'
   /** Variables partagées par tous les services du projet, par environnement. */
   variables: Array<{
     cle: string

@@ -22,7 +22,11 @@ test('création, rotation, révocation confirmée par le nom', async ({ pageConn
   const nom = `${prefixe}cle-ia`
 
   await page.goto('/app/ia/parametres/passerelle')
-  await page.getByRole('button', { name: 'Créer une clé' }).click()
+  // Deux boutons : l'en-tête (désactivé tant que `/moi` n'a pas rendu les permissions) et
+  // celui de l'état vide. L'en-tête, une fois actif.
+  const creer = page.getByRole('button', { name: 'Créer une clé' }).first()
+  await expect(creer).toBeEnabled({ timeout: 15_000 })
+  await creer.click()
   const modaleCreation = page.getByRole('dialog')
   await champParLabel(modaleCreation, 'Nom').fill(nom)
   await modaleCreation.getByRole('button', { name: 'Créer la clé' }).click()

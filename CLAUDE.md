@@ -35,6 +35,8 @@ décisions déjà prises.
 | Tests unitaires | `bun run test` (= `bun test src`, borné à `src/` — le glob par défaut de bun matcherait aussi `tests/integration/*.spec.ts`) |
 | Couverture | `bun run test:coverage` — texte au terminal + `coverage/lcov.info` ; ne mesure que les 3 fichiers testés (`src/lib/api/client.ts`, `collections.ts`, `auth/verification.ts`), pas l'app entière (aucun test de composant/écran n'existe encore) |
 | Tests d'intégration (backend réel) | `bun run test:integration` — `tests/integration/`, à la main, voir son en-tête |
+| Démo sans infrastructure | `bun run demo` — `outils/demo.sh` : le vrai backend du dépôt frère (`../synelia-cloud-backend/tools/e2e/api.sh`, `uv sync` une fois), amont simulé, un Espace OpenStack et un Espace Proxmox imités, console en mode API sur :3000 ; relancer remet à zéro |
+| Tests de bout en bout (sans labo) | `bun run test:e2e` — mêmes specs que `tests/integration/`, contre ce backend simulé, lancé et arrêté par Playwright (`playwright.simule.config.ts`) ; aucun secret, tourne dans un fil Claude |
 | Dérive du contrat | `bun run api:derive` — `types.ts` ↔ `openapi.json`, informatif |
 
 La construction fige le mode : `NEXT_PUBLIC_API_URL= bun run build` force le

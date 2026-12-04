@@ -14,7 +14,9 @@
     "api:derive": "node outils/contrat/derive.mjs",
     "test": "bun test src",
     "test:coverage": "bun test src --coverage",
-    "test:integration": "playwright test -c tests/integration/playwright.config.ts"
+    "test:integration": "playwright test -c tests/integration/playwright.config.ts",
+    "demo": "outils/demo.sh",
+    "test:e2e": "playwright test -c tests/integration/playwright.simule.config.ts --trace off"
   },
   "dependencies": {
     "lucide-react": "0.469.0",

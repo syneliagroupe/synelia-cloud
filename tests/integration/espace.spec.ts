@@ -33,6 +33,9 @@ test('création réelle par l’assistant, travail suivi, suppression', async ({
 
   // Étape 5 (Récapitulatif)
   await page.getByLabel(/conditions générales/).check()
+  // Paiement exigé avant la création : simulé sans popup quand le backend n'a pas de clé
+  // Paystack et tourne en amont simulé (`bun run test:e2e`) ; le vrai popup sur dev01.
+  await page.getByRole('button', { name: 'Payer maintenant (carte / mobile money)' }).click()
   await page.getByRole('button', { name: 'Créer l’Espace Cloud' }).click()
 
   await page.waitForURL((u) => u.pathname.startsWith('/app/espaces'), { timeout: 15_000 })

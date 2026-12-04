@@ -182,6 +182,17 @@ Utilisez `seededSeries`, `trendSeries` et la date figée `MAINTENANT`
 partout, `CostPreview` avant toute action facturable, saisie du nom exact avant
 toute action destructive.
 
+**Un écran client interroge une fonction, jamais un type de socle.** Un Espace
+vit sur un seul socle (OpenStack ou Proxmox VE) et porte `backendType`,
+`isolation` et `capacites` — liste fermée `CAPACITES_SOCLE`, la même dans
+`outils/openapi/socle.mjs` et `src/lib/types.ts`. Les deux socles n'offrent pas
+les mêmes fonctions : on lit `espace.capacites`, on ne compare pas
+`backendType` (`src/lib/socle-neutre.test.ts` le refuse sous `src/app/app` et
+`src/components/app`). Une fonction absente n'est pas masquée : l'onglet reste,
+l'action est désactivée avec la raison. `capacites` absent veut dire
+« inconnu », pas « aucune ». Le plan complet est dans le document « Web
+frontend multi-cloud review and plan ».
+
 **Aucun bouton inerte.** Un bouton, un interrupteur ou un champ visible fait ce
 qu'il annonce, ou il est désactivé avec la raison. Un interrupteur dont le
 libellé dit « non désactivable » porte `disabled`, il n'est pas simplement muet.

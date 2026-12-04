@@ -775,7 +775,7 @@ export default function Reseau() {
                     pertes: [
                       'Les règles de filtrage du groupe sont détruites',
                       ...(sg.attaches > 0
-                        ? ['Détachez d’abord le groupe de ses ressources (Neutron le refuse sinon)']
+                        ? ['Détachez d’abord le groupe de ses ressources (la suppression est refusée sinon)']
                         : []),
                     ],
                   }}
@@ -792,7 +792,7 @@ export default function Reseau() {
           <Card>
             <CardHeader
               titre="Tunnels site-à-site IPsec"
-              sousTitre={estActif() ? "Bientôt disponible : le service IPsec d’OpenStack n’est pas encore activé sur cette plateforme. En attendant, utilisez l’accès OpenVPN ci-dessous." : "Interconnexion entre vos sites physiques et votre Espace Cloud."}
+              sousTitre={estActif() ? "Bientôt disponible : le service IPsec n’est pas encore activé sur cette plateforme. En attendant, utilisez l’accès OpenVPN ci-dessous." : "Interconnexion entre vos sites physiques et votre Espace Cloud."}
               actions={
                 <BoutonFormulaire
                   libelle="Nouveau tunnel"

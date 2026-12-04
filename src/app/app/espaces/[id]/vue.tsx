@@ -7,6 +7,10 @@ import { cn, seededSeries, trendSeries } from '@/lib/utils'
 import { estActif } from '@/lib/api/client'
 import { dateCourte, dateHeure, goHumain, money, num, pct, toHumain } from '@/lib/format'
 import {
+  BACKEND_LABEL,
+  CAPACITES_SOCLE,
+  CAPACITE_LIBELLE,
+  ISOLATION_LIBELLE,
   SITE_LABEL,
   type BackupPlan,
   type ServiceProjet,
@@ -315,6 +319,12 @@ export function VueEspace({ id }: { id: string }) {
                   items={[
                     { cle: 'Offre souscrite', valeur: espace.offreNom },
                     { cle: 'Site', valeur: SITE_LABEL[espace.site] },
+                    ...(espace.backendType
+                      ? [{ cle: 'Socle', valeur: BACKEND_LABEL[espace.backendType] }]
+                      : []),
+                    ...(espace.isolation
+                      ? [{ cle: 'Isolation', valeur: ISOLATION_LIBELLE[espace.isolation] }]
+                      : []),
                     {
                       cle: 'Plage réseau',
                       valeur: <span className="font-mono text-[13px]">{espace.cidr}</span>,
@@ -332,6 +342,25 @@ export function VueEspace({ id }: { id: string }) {
                   ]}
                 />
               </Card>
+              {espace.capacites && (
+                <Card>
+                  <CardHeader
+                    titre="Fonctions du socle"
+                    sousTitre="Ce que cet espace propose, et ce que son socle ne propose pas."
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {CAPACITES_SOCLE.map((c) => {
+                      const presente = espace.capacites?.includes(c)
+                      return (
+                        <Badge key={c} tone={presente ? 'ok' : 'neutral'} size="sm">
+                          {presente ? '' : 'Non proposé : '}
+                          {CAPACITE_LIBELLE[c]}
+                        </Badge>
+                      )
+                    })}
+                  </div>
+                </Card>
+              )}
               <Card>
                 <CardHeader titre="Derniers événements" />
                 <EventList

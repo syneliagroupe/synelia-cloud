@@ -1664,7 +1664,7 @@ ops@${vm.nom}:~$ _`}
         titre={`Redimensionner ${vm.nom}`}
         description={
           gabaritsCibles.length > 0
-            ? `${estActif() ? 'Nova redémarre la machine pour appliquer le nouveau gabarit.' : 'L’ajout de vCPU et de mémoire s’applique à chaud sur cette image ; un retrait exige un redémarrage.'} Seuls les gabarits réels du catalogue sont proposés : Nova ne sait redimensionner que vers un gabarit existant, jamais vers un vCPU/Go choisi librement.`
+            ? `${estActif() ? 'La machine redémarre pour appliquer le nouveau gabarit.' : 'L’ajout de vCPU et de mémoire s’applique à chaud sur cette image ; un retrait exige un redémarrage.'} Seuls les gabarits réels du catalogue sont proposés : le socle ne sait redimensionner que vers un gabarit existant, jamais vers un vCPU/Go choisi librement.`
             : 'Aucun gabarit du catalogue n’offre plus de vCPU, de mémoire et de disque que le gabarit actuel : cette machine est déjà sur le plus grand gabarit disponible.'
         }
         champs={
@@ -1867,7 +1867,7 @@ function OngletMateriel({ vm }: { vm: VM }) {
           />
           {estActif() && (
             <Callout ton="info" className="mb-4" titre="Lecture seule">
-              Ces valeurs ne se modifient pas ici : Nova ne redimensionne que vers un gabarit du
+              Ces valeurs ne se modifient pas ici : le socle ne redimensionne que vers un gabarit du
               catalogue. Utilisez <strong>Autres actions → Redimensionner</strong>. Cartes
               réseau, USB, Secure Boot et vTPM ne sont pas pilotables par l’API.
             </Callout>

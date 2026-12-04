@@ -169,6 +169,27 @@ export type CapaciteSocle = (typeof CAPACITES_SOCLE)[number]
 
 export type Isolation = 'dure' | 'applicative'
 
+export const CAPACITE_LIBELLE: Record<CapaciteSocle, string> = {
+  k8s: 'Kubernetes managé',
+  lb: 'Load balancers',
+  ip_dediee: 'Adresses IP publiques dédiées',
+  publication_ports: 'Publication de ports',
+  volume_detache: 'Volumes indépendants d’une machine',
+  taille_libre: 'Dimensionnement libre des machines',
+  vpn: 'Accès VPN',
+  'vm.instantane': 'Instantanés de machine',
+  'vm.redimensionner': 'Redimensionnement',
+  'vm.migrer': 'Déplacement de machine',
+  'vm.console': 'Console distante',
+  'vm.journaux': 'Journaux de démarrage',
+}
+
+/** Ce que l'isolation promet — et, pour `applicative`, ce qu'elle ne promet pas. */
+export const ISOLATION_LIBELLE: Record<Isolation, string> = {
+  dure: 'Dédiée — le socle sépare lui-même cet espace des autres clients',
+  applicative: 'Partagée — séparation par droits et par réseau privé, sur un socle commun à plusieurs clients',
+}
+
 export type BackendType = 'openstack' | 'proxmox' | 'cloudstack' | 'vsphere' | 'hyperv'
 
 export const BACKEND_LABEL: Record<BackendType, string> = {

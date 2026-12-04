@@ -1,7 +1,7 @@
 'use client'
 
 import { pct } from '@/lib/format'
-import { SITE_COURT, type EspaceCloud } from '@/lib/types'
+import { BACKEND_LABEL, SITE_COURT, type EspaceCloud } from '@/lib/types'
 import { ESPACES } from '@/lib/mock'
 import type { Tone } from '@/components/ui/badge'
 import { SelecteurRessource } from '@/components/composition/selecteur-ressource'
@@ -38,7 +38,10 @@ export function CadreEspace({ children }: { children: React.ReactNode }) {
     return {
       id: e.id,
       nom: e.code,
-      sousTitre: `${e.offreNom} · ${SITE_COURT[e.site]}`,
+      // Le socle avant l'offre : c'est la fin de la ligne que le panneau tronque.
+      sousTitre: [SITE_COURT[e.site], e.backendType && BACKEND_LABEL[e.backendType], e.offreNom]
+        .filter(Boolean)
+        .join(' · '),
       etat:
         e.statut === 'active'
           ? pct(remplissage * 100)
